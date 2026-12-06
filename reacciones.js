@@ -81,6 +81,8 @@ const COMPUESTOS = [
     info: "Sólido blanco parecido a la sal de mesa." },
   { formula: "Li₂O", nombre: "Óxido de litio", ecuacion: "4Li + O₂ → 2Li₂O",
     info: "Se usa en cerámicas y vidrios." },
+  { formula: "ClO₂", nombre: "Dióxido de cloro", ecuacion: "Cl₂ + 2O₂ → 2ClO₂",
+    info: "Gas amarillo; se usa para potabilizar el agua y blanquear papel." },
   { formula: "NO₂", nombre: "Dióxido de nitrógeno", ecuacion: "N₂ + 2O₂ → 2NO₂",
     info: "Gas marrón rojizo; contribuye al smog de las ciudades." },
   { formula: "NO", nombre: "Monóxido de nitrógeno", ecuacion: "N₂ + O₂ → 2NO",

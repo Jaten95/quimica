@@ -69,9 +69,9 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="elementos.js?v=4"></script>
-<script src="reacciones.js?v=4"></script>
-<script src="escena.js?v=4"></script>
+<script src="elementos.js?v=5"></script>
+<script src="reacciones.js?v=5"></script>
+<script src="escena.js?v=5"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -80,8 +80,10 @@
   const ficha = $('ficha');
   const resultado = $('resultado');
   const escena = new Escena($('capa'));
-  let mesa = cargarMesa(); // cartas en la mesa: "H", "H-2", "O"...
-  let ocupado = false;     // true mientras corre la animación de fusión
+  // La mesa son grupos de cartas: un grupo de 1 carta es un átomo; de varias, un compuesto.
+  // El orden de los grupos es el mismo que el de las figuras en la escena.
+  let grupos = cargarMesa();
+  let ocupado = false; // true mientras corre la animación de fusión
 
   // --- Cartas: el QR trae el símbolo y, si es copia, su número ("H", "H-2", "H-3") ---
   function leerCarta(texto) {
@@ -91,7 +93,9 @@
     return { id: copia === 1 ? m[1] : m[1] + '-' + copia, s: m[1], copia };
   }
 
-  const simboloDe = id => id.split('-')[0];
+  // Declaradas como function para poder usarlas al cargar la mesa (arriba)
+  function simboloDe(id) { return id.split('-')[0]; }
+  function cartasDe(lista) { return lista.flat(); }
 
   function conteoDe(ids) {
     const c = {};
@@ -99,87 +103,131 @@
     return c;
   }
 
+  // Un grupo de varias cartas solo se mantiene si forma un compuesto; si no, se separa en átomos
+  function normalizarGrupo(ids) {
+    if (ids.length === 0) return [];
+    if (ids.length === 1 || buscarCompuesto(conteoDe(ids))) return [ids];
+    return ids.map(id => [id]);
+  }
+
+  // Mejor combinación de la última carta con cualquier parte de la mesa (gana la que usa más cartas)
+  function mejorCombinacion(lista) {
+    const ultimo = lista.length - 1;
+    const otros = [];
+    for (let i = Math.max(0, ultimo - 9); i < ultimo; i++) otros.push(i);
+    let mejor = null;
+    for (let m = 0; m < (1 << otros.length); m++) {
+      const indices = otros.filter((_, b) => m & (1 << b)).concat(ultimo);
+      const cartas = indices.flatMap(i => lista[i]);
+      const r = buscarCompuesto(conteoDe(cartas));
+      if (!r) continue;
+      const puntos = cartas.length * 2 + (r.exacta ? 1 : 0);
+      if (!mejor || puntos > mejor.puntos) mejor = { r, indices, cartas, puntos };
+    }
+    return mejor;
+  }
+
+  function aplicarCombinacion(lista, combo) {
+    return lista.filter((_, i) => !combo.indices.includes(i)).concat([combo.cartas]);
+  }
+
   // --- Mesa (se guarda en el navegador para no perderla al recargar) ---
   function cargarMesa() {
     try {
-      const guardada = JSON.parse(localStorage.getItem(CLAVE_MESA) || '[]');
-      if (!Array.isArray(guardada)) return [];
-      const ids = guardada.map(leerCarta).filter(Boolean).map(c => c.id);
-      return [...new Set(ids)];
-    } catch (e) {
-      return [];
-    }
+      const datos = JSON.parse(localStorage.getItem(CLAVE_MESA) || 'null');
+      const vistos = new Set();
+      const valida = id => { const c = leerCarta(id); if (!c || vistos.has(c.id)) return null; vistos.add(c.id); return c.id; };
+
+      if (Array.isArray(datos)) {
+        // Formato anterior (lista de cartas): se vuelven a poner una por una, combinando como al escanear
+        let lista = [];
+        datos.map(valida).filter(Boolean).forEach(id => {
+          lista.push([id]);
+          const combo = mejorCombinacion(lista);
+          if (combo) lista = aplicarCombinacion(lista, combo);
+        });
+        return lista;
+      }
+      if (datos && Array.isArray(datos.grupos)) {
+        return datos.grupos.filter(Array.isArray).flatMap(g => normalizarGrupo(g.map(valida).filter(Boolean)));
+      }
+    } catch (e) { /* datos dañados: mesa vacía */ }
+    return [];
   }
 
   function guardarMesa() {
-    try { localStorage.setItem(CLAVE_MESA, JSON.stringify(mesa)); } catch (e) { /* sin almacenamiento */ }
+    try { localStorage.setItem(CLAVE_MESA, JSON.stringify({ v: 2, grupos })); } catch (e) { /* sin almacenamiento */ }
   }
 
   function pintarChips() {
     const chips = $('chips');
     chips.replaceChildren();
-    mesa.forEach(id => {
+    const cartas = cartasDe(grupos);
+    cartas.forEach(id => {
       const carta = leerCarta(id);
       const chip = document.createElement('button');
       chip.className = 'chip';
       const b = document.createElement('b');
       b.textContent = carta.s;
       chip.append(b, ' ' + porSimbolo[carta.s].nombre + (carta.copia > 1 ? ' #' + carta.copia : '') + ' ✕');
-      chip.addEventListener('click', () => quitarDeMesa(id));
+      chip.addEventListener('click', () => quitarCarta(id));
       chips.appendChild(chip);
     });
-    $('cuenta').textContent = mesa.length;
-    $('vacio').style.display = mesa.length ? 'none' : 'block';
-    $('limpiar').disabled = mesa.length === 0;
+    $('cuenta').textContent = cartas.length;
+    $('vacio').style.display = cartas.length ? 'none' : 'block';
+    $('limpiar').disabled = cartas.length === 0;
   }
 
-  // "Prueba: +1 H → H₂O · +1 Na → NaOH"
-  function textoPistas(conteo) {
-    const lista = pistas(conteo);
-    if (!lista.length) return '';
-    return 'Prueba: ' + lista.map(p =>
-      Object.entries(p.faltan).map(([s, k]) => '+' + k + ' ' + s).join(' ') + ' → ' + p.c.formula
-    ).join(' · ');
+  // Pistas con cualquier parte de la mesa: "Prueba: +1 Na → NaClO · +1 Cl → Cl₂"
+  function pistasMesa() {
+    const base = grupos.slice(-8);
+    const mejores = new Map();
+    for (let m = 1; m < (1 << base.length); m++) {
+      const cartas = base.filter((_, b) => m & (1 << b)).flat();
+      pistas(conteoDe(cartas), 6).forEach(p => {
+        const previa = mejores.get(p.c.formula);
+        if (!previa || p.n < previa.n || (p.n === previa.n && cartas.length > previa.usadas)) {
+          mejores.set(p.c.formula, { ...p, usadas: cartas.length });
+        }
+      });
+    }
+    return [...mejores.values()]
+      .sort((a, b) => a.n - b.n || b.usadas - a.usadas || b.mismos - a.mismos || totalDe(a.c.receta) - totalDe(b.c.receta))
+      .slice(0, 2);
   }
 
   function actualizarEstado(formado) {
-    const conteo = conteoDe(mesa);
-    const sugerencia = textoPistas(conteo);
-    if (!mesa.length) {
+    const lista = pistasMesa();
+    const sugerencia = lista.length
+      ? 'Prueba: ' + lista.map(p => Object.entries(p.faltan).map(([s, k]) => '+' + k + ' ' + s).join(' ') + ' → ' + p.c.formula).join(' · ')
+      : '';
+    if (!grupos.length) {
       estado.textContent = 'Apunta la cámara a una carta';
     } else if (formado) {
       estado.textContent = '¡' + formado.formula + '! ' + (sugerencia || 'Escanea otra carta para seguir combinando.');
-    } else if (sugerencia) {
-      estado.textContent = sugerencia;
     } else {
-      estado.textContent = 'Sin combinación conocida para ' + textoConteo(conteo) + '. Quita una carta.';
+      estado.textContent = sugerencia || 'No combina con lo que hay en la mesa. Escanea otra carta o quita una.';
     }
   }
 
   // Redibuja la escena sin animación de fusión (al cargar o al quitar cartas)
   function reconstruir() {
-    const r = buscarCompuesto(conteoDe(mesa));
-    if (r) {
-      const c = escena.compuesto(r);
-      c.nacio = 0;
-      escena.fijar([c]);
-      mostrarResultado(r);
-    } else {
-      escena.fijar(mesa.map(id => {
-        const a = escena.atomo(porSimbolo[simboloDe(id)]);
-        a.nacio = 0;
-        return a;
-      }));
-      resultado.style.display = 'none';
-    }
+    escena.fijar(grupos.map(g => {
+      const e = g.length === 1 ? escena.atomo(porSimbolo[simboloDe(g[0])]) : escena.compuesto(buscarCompuesto(conteoDe(g)));
+      e.nacio = 0;
+      return e;
+    }));
+    const ultimoCompuesto = [...grupos].reverse().find(g => g.length > 1);
+    if (ultimoCompuesto) mostrarResultado(buscarCompuesto(conteoDe(ultimoCompuesto)), ultimoCompuesto);
+    else resultado.style.display = 'none';
     ficha.style.display = 'none';
     pintarChips();
-    actualizarEstado(r);
+    actualizarEstado(null);
   }
 
-  function quitarDeMesa(id) {
+  function quitarCarta(id) {
     if (ocupado) return;
-    mesa = mesa.filter(x => x !== id);
+    grupos = grupos.flatMap(g => (g.includes(id) ? normalizarGrupo(g.filter(x => x !== id)) : [g]));
     guardarMesa();
     reconstruir();
   }
@@ -194,8 +242,8 @@
     ficha.style.display = 'block';
   }
 
-  function mostrarResultado(r) {
-    $('r-elementos').textContent = 'Cartas: ' + textoConteo(conteoDe(mesa));
+  function mostrarResultado(r, cartas) {
+    $('r-elementos').textContent = 'Cartas: ' + textoConteo(conteoDe(cartas));
     $('r-formula').textContent = r.formula;
     $('r-nombre').textContent = r.nombre + (r.comun ? ' (' + r.comun + ')' : '');
     $('r-ecuacion').textContent = r.ecuacion || '';
@@ -224,37 +272,39 @@
       estado.textContent = 'QR no reconocido: "' + texto + '"';
       return;
     }
-    if (mesa.includes(carta.id)) return; // esa misma carta sigue frente a la cámara
+    if (cartasDe(grupos).includes(carta.id)) return; // esa misma carta sigue frente a la cámara
 
     const el = porSimbolo[carta.s];
-    mesa.push(carta.id);
+    grupos.push([carta.id]);
     guardarMesa();
     pintarChips();
     mostrarFicha(el);
     resultado.style.display = 'none';
     escena.agregar(escena.atomo(el));
 
-    const r = buscarCompuesto(conteoDe(mesa));
-    if (r) {
-      ocupado = true;
-      estado.textContent = '¡Reaccionan!';
-      setTimeout(() => {
-        escena.fusionar(r).then(() => {
-          ficha.style.display = 'none';
-          mostrarResultado(r);
-          actualizarEstado(r);
-          try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
-          ocupado = false;
-        });
-      }, 700);
-    } else {
+    const combo = mejorCombinacion(grupos);
+    if (!combo) {
       actualizarEstado(null);
+      return;
     }
+    ocupado = true;
+    estado.textContent = '¡Reaccionan!';
+    setTimeout(() => {
+      grupos = aplicarCombinacion(grupos, combo);
+      guardarMesa();
+      escena.fusionar(combo.r, combo.indices).then(() => {
+        ficha.style.display = 'none';
+        mostrarResultado(combo.r, combo.cartas);
+        actualizarEstado(combo.r);
+        try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
+        ocupado = false;
+      });
+    }, 700);
   }
 
   $('limpiar').addEventListener('click', () => {
     if (ocupado) return;
-    mesa = [];
+    grupos = [];
     guardarMesa();
     reconstruir();
   });

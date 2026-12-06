@@ -190,15 +190,21 @@ class Escena {
   }
 
   // Funde todo lo que hay en escena en el compuesto r. Se resuelve cuando termina la animación.
-  fusionar(r) {
+  // Funde las entidades de 'indices' en el compuesto r; las demás se quedan en escena.
+  // El compuesto queda al final de la lista. Se resuelve cuando termina la animación.
+  fusionar(r, indices) {
     return new Promise(resolve => {
       const pos = this.posiciones();
-      const desde = this.entidades.map((ent, i) => ({ ent, ...pos[i] }));
+      const desde = indices.map(i => {
+        const ent = this.entidades[i];
+        return ent.x === undefined ? { ent, ...pos[i] } : { ent, x: ent.x, y: ent.y, tam: ent.tam };
+      });
       const inicio = performance.now();
       const nuevo = this.compuesto(r);
       nuevo.nacio = inicio + 1000; // aparece después del destello
-      this.entidades = [nuevo];
-      this.fusion = { inicio, desde, resolve, chispas: false };
+      this.entidades = this.entidades.filter((_, i) => !indices.includes(i));
+      this.entidades.push(nuevo);
+      this.fusion = { inicio, desde, nuevo, resolve, chispas: false };
     });
   }
 
@@ -239,11 +245,21 @@ class Escena {
     this.ajustarTamano();
     this.ctx.clearRect(0, 0, this.w, this.h);
 
+    // Cada entidad se desliza suave hacia su lugar cuando la escena se reacomoda
     const pos = this.posiciones();
+    const suave = 1 - Math.exp(-dt * 10);
     this.entidades.forEach((e, i) => {
+      const p = pos[i];
+      if (e.x === undefined) {
+        e.x = p.x; e.y = p.y; e.tam = p.tam;
+      } else {
+        e.x += (p.x - e.x) * suave;
+        e.y += (p.y - e.y) * suave;
+        e.tam += (p.tam - e.tam) * suave;
+      }
       e.giro += dt * 1.5;
       const escala = easeOutBack(clamp01((t - e.nacio) / 600));
-      this.dibujarEntidad(e, pos[i].x, pos[i].y, pos[i].tam, escala);
+      this.dibujarEntidad(e, e.x, e.y, e.tam, escala);
     });
     if (this.fusion) this.dibujarFusion(t, dt);
     this.dibujarParticulas(dt);
@@ -339,9 +355,8 @@ class Escena {
     const f = this.fusion;
     const c = this.ctx;
     const e = t - f.inicio;
-    const centro = this.posiciones([{ tipo: 'compuesto' }])[0];
-    const cx = centro.x;
-    const cy = centro.y;
+    const cx = f.nuevo.x; // los átomos van hacia donde aparecerá el compuesto
+    const cy = f.nuevo.y;
 
     // 1) Los átomos giran en espiral hacia el centro y se encogen
     const p = clamp01(e / 900);
