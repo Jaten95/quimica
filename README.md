@@ -22,7 +22,7 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 
 - El QR de la carta trae el símbolo y, si es copia, su número: `H`, `H-2`, `H-3`. Así se pueden poner varias cartas del mismo elemento.
 - También se puede repetir con la misma carta: si sale de la cámara 1,5 segundos y vuelve a mostrarse, cuenta otra vez (C + O + la misma O otra vez = CO₂).
-- En la cámara se puede tocar un átomo suelto, un átomo dentro de una molécula o la molécula completa, y elegir "Separar" o "Quitar".
+- En la cámara se puede tocar un átomo suelto, un átomo dentro de una molécula o la molécula completa para seleccionarlo; la barra de abajo explica cómo separarlo, quitarlo o combinarlo. Con algo seleccionado aparece el bote de basura: tocarlo quita lo seleccionado.
 - También se puede arrastrar: al bote de basura (abajo a la derecha) para quitar; un átomo de una molécula soltado lejos se despega y queda solo; sobre otra figura se combinan si forman un compuesto de la tabla (anillo verde) o, si no, aparece el rechazo (anillo rojo, temblor y ✕).
 - Al quitar o separar, las cartas que quedan se reacomodan solas en los compuestos de la tabla, usando la mayor cantidad de cartas posible (NH₃ sin N → H₂ + H). Lo que no forma nada queda suelto.
 - La receta sale de la fórmula y siempre es exacta: 2 H + O = H₂O, 2 H + 2 O = H₂O₂, C + O = CO, C + 2 O = CO₂.

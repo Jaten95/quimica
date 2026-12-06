@@ -52,7 +52,6 @@
     border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(12, 20, 28, 0.6); color: #fff; font-size: 14px;
   }
   .accion:disabled { opacity: 0.4; cursor: default; }
-  .accion.quitar { background: rgba(120, 28, 28, 0.88); border-color: rgba(255, 160, 160, 0.55); }
   .marca { position: absolute; top: 14px; left: 18px; z-index: 6; margin: 0; font-family: var(--tabla); font-weight: 600; font-size: 22px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
   .abajo { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
   #estado, #aviso {
@@ -74,8 +73,6 @@
   }
   #seleccion[hidden] { display: none; }
   #seleccion p { margin: 0; font-size: 15px; }
-  .sel-botones { display: flex; gap: 8px; margin-left: auto; }
-  .sel-botones .accion { white-space: nowrap; }
   #previa p { margin: 0; font-size: 15px; }
   #previa .accion { flex: none; }
 
@@ -195,10 +192,6 @@
       </div>
       <div id="seleccion" hidden>
         <p id="sel-texto"></p>
-        <div class="sel-botones">
-          <button id="sel-separar" class="accion" type="button">Separar</button>
-          <button id="sel-quitar" class="accion quitar" type="button">Quitar</button>
-        </div>
       </div>
       <p id="aviso" role="status" hidden></p>
       <p id="estado" role="status">Apunta la cámara a una carta</p>
@@ -210,7 +203,7 @@
       <h1>Junta elementos y mira qué se forma</h1>
       <p>Pon una carta frente a la cámara. Cuando las cartas de la mesa forman un compuesto real, se combinan solas.</p>
       <p>Para repetir un elemento, usa otra copia de la carta o saca la misma de la cámara y muéstrala de nuevo después de un segundo y medio.</p>
-      <p>Si una carta entró por error, toca su figura en la cámara y elige "Quitar".</p>
+      <p>Si una carta entró por error, arrastra su figura en la cámara hasta el bote de basura.</p>
     </section>
 
     <article id="detalle" hidden>
@@ -226,19 +219,19 @@
     <section class="mesa">
       <h2>En la mesa (<span id="cuenta">0</span>)</h2>
       <div class="chips" id="chips"></div>
-      <p class="ayuda" id="vacio">Escanea cartas para ponerlas aquí. Para quitar una, tócala aquí o toca su figura en la cámara.</p>
+      <p class="ayuda" id="vacio">Escanea cartas para ponerlas aquí. Para quitar una, tócala aquí o arrastra su figura en la cámara hasta el bote de basura.</p>
     </section>
 
     <p class="nota">Las combinaciones salen de una tabla de compuestos reales. Es solo informativo.</p>
   </aside>
 </div>
 
-<script src="elementos.js?v=19"></script>
-<script src="reacciones.js?v=19"></script>
-<script src="escena.js?v=19"></script>
-<script src="apariencia.js?v=19"></script>
-<script src="vista.js?v=19"></script>
-<script src="lector.js?v=19"></script>
+<script src="elementos.js?v=20"></script>
+<script src="reacciones.js?v=20"></script>
+<script src="escena.js?v=20"></script>
+<script src="apariencia.js?v=20"></script>
+<script src="vista.js?v=20"></script>
+<script src="lector.js?v=20"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -717,25 +710,21 @@
     seleccionAtomo = g.length > 1 ? toque.atomo : -1;
     escena.seleccion = { ent: e, atomo: seleccionAtomo };
 
-    const separar = $('sel-separar'), quitar = $('sel-quitar'), texto = $('sel-texto');
+    const texto = $('sel-texto');
     if (g.length === 1) {
       const sim = simboloDe(g[0]);
-      texto.textContent = 'Seleccionaste ' + sim + '.';
-      separar.hidden = true;
-      quitar.textContent = 'Quitar ' + sim;
+      texto.textContent = 'Seleccionaste ' + sim + '. Para quitarlo, arrástralo al bote de basura o toca el bote. ' +
+        'Para combinarlo, arrástralo sobre otra figura.';
       mostrarElemento(porSimbolo[sim]);
     } else if (seleccionAtomo < 0) {
-      texto.textContent = 'Seleccionaste ' + nombreGrupo(g) + '.';
-      separar.hidden = false;
-      separar.textContent = 'Separar todo';
-      quitar.textContent = 'Quitar ' + nombreGrupo(g);
+      const f = nombreGrupo(g);
+      texto.textContent = 'Seleccionaste ' + f + '. Para quitar la molécula, arrástrala al bote de basura o toca el bote. ' +
+        'Para separar un átomo, toca ese átomo y arrástralo fuera de la molécula.';
       mostrarCompuesto(buscarCompuesto(conteoDe(g)), g);
     } else {
       const sim = e.atomos[seleccionAtomo].s;
-      texto.textContent = 'Seleccionaste ' + sim + ' de ' + nombreGrupo(g) + '.';
-      separar.hidden = false;
-      separar.textContent = 'Separar ' + sim;
-      quitar.textContent = 'Quitar ' + sim;
+      texto.textContent = 'Seleccionaste ' + sim + ' de ' + nombreGrupo(g) + '. Para separarlo, arrástralo lejos de la molécula. ' +
+        'Para quitarlo, arrástralo al bote de basura o toca el bote.';
       mostrarElemento(porSimbolo[sim]);
     }
     $('seleccion').hidden = false;
@@ -810,23 +799,11 @@
     }, retraso);
   }
 
-  $('sel-quitar').addEventListener('click', () => {
-    if (seleccionado < 0 || ocupado) return;
-    const g = grupos[seleccionado];
-    quitarCosa(seleccionado, g.length > 1 && seleccionAtomo >= 0 ? cartaDeAtomo(g, escena.entidades[seleccionado], seleccionAtomo) : null);
-  });
-
-  $('sel-separar').addEventListener('click', () => {
-    if (seleccionado < 0 || ocupado) return;
-    const g = grupos[seleccionado];
-    separarCosa(seleccionado, seleccionAtomo >= 0 ? cartaDeAtomo(g, escena.entidades[seleccionado], seleccionAtomo) : null);
-  });
-
   // Tocar el bote quita lo seleccionado
   $('basura').addEventListener('click', () => {
-    if (ocupado) return;
-    if (seleccionado >= 0) { $('sel-quitar').click(); return; }
-    estado.textContent = 'Arrastra aquí un átomo o una molécula para quitarlo, o selecciónalo y toca el bote.';
+    if (ocupado || seleccionado < 0) return;
+    const g = grupos[seleccionado];
+    quitarCosa(seleccionado, g.length > 1 && seleccionAtomo >= 0 ? cartaDeAtomo(g, escena.entidades[seleccionado], seleccionAtomo) : null);
   });
 
   // --- Tocar y arrastrar en la cámara ---
