@@ -4,8 +4,11 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 
 ## Archivos
 
-- `index.html`: escáner. La cámara queda activa; cada carta nueva aparece como átomo animado y entra a la mesa. Si lo que hay en la mesa forma un compuesto conocido, se fusiona solo con animación.
+- `index.html`: la app. En horizontal, la cámara ocupa la izquierda y la información la derecha; en vertical, la cámara va arriba. Cada carta nueva aparece como átomo animado sobre la cámara y, si lo que hay en la mesa forma un compuesto, se fusiona solo.
+- `lector.js`: cámara y lectura de QR. Usa el lector nativo del navegador si existe y, si no, jsQR. Lee el cuadro completo de la cámara, así que la carta puede estar en cualquier parte de la imagen.
 - `escena.js`: dibujo animado sobre la cámara (modelo de Bohr de cada elemento, animación de fusión y molécula del compuesto).
+- `apariencia.js`: cómo se ve cada sustancia en la vida real (forma, color y descripción), estado a 25 °C, período, grupo y masa molar.
+- `vista.js`: ilustración animada de "así se ve": líquido en vaso de precipitados, gas en matraz, polvo, cristales, cubos, metal, roca o mineral, y mercurio.
 - `tarjetas.html`: genera las cartas imprimibles (nombre en grande + QR pequeño en la esquina). Mazos:
   - Esencial: 36 cartas de elementos comunes, forman 84 compuestos.
   - Básico (hasta 4 átomos): 67 cartas, 106 compuestos.

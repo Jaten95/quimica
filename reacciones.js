@@ -3,8 +3,8 @@
 // La ecuación de formación a partir de los elementos se calcula sola (ver ecuacionDe).
 // comun: nombre popular, opcional.
 
-const COMPUESTOS = [
-  // --- Moléculas de un solo elemento ---
+const COMPUESTOS_CRUDOS = [
+  { seccion: "Molécula de un elemento" }, // --- Moléculas de un solo elemento ---
   { formula: "H₂", nombre: "Hidrógeno gaseoso", info: "Así existe el hidrógeno como gas: dos átomos unidos. Es el gas más ligero." },
   { formula: "O₂", nombre: "Oxígeno gaseoso", info: "La forma del oxígeno que respiramos; es cerca del 21 % del aire." },
   { formula: "O₃", nombre: "Ozono", info: "En la parte alta de la atmósfera nos protege de la radiación ultravioleta." },
@@ -14,7 +14,7 @@ const COMPUESTOS = [
   { formula: "Br₂", nombre: "Bromo", info: "Líquido rojo oscuro; con el mercurio, es uno de los dos elementos líquidos a temperatura ambiente." },
   { formula: "I₂", nombre: "Yodo", info: "Sólido gris oscuro que al calentarse da un vapor violeta." },
 
-  // --- Con hidrógeno ---
+  { seccion: "Compuesto con hidrógeno" }, // --- Con hidrógeno ---
   { formula: "H₂O", nombre: "Agua", info: "Esencial para la vida; cubre cerca del 71 % de la superficie de la Tierra." },
   { formula: "H₂O₂", nombre: "Peróxido de hidrógeno", comun: "agua oxigenada", info: "Se usa como desinfectante." },
   { formula: "HF", nombre: "Fluoruro de hidrógeno", info: "Disuelto en agua forma ácido fluorhídrico, que ataca el vidrio." },
@@ -30,7 +30,7 @@ const COMPUESTOS = [
   { formula: "NaH", nombre: "Hidruro de sodio", info: "Base muy fuerte usada en laboratorios de química orgánica." },
   { formula: "CaH₂", nombre: "Hidruro de calcio", info: "Se usa para quitarle el agua a otros líquidos." },
 
-  // --- Hidrocarburos ---
+  { seccion: "Hidrocarburo" }, // --- Hidrocarburos ---
   { formula: "CH₄", nombre: "Metano", info: "Principal componente del gas natural." },
   { formula: "C₂H₂", nombre: "Acetileno", info: "Gas que se usa en los sopletes para soldar y cortar metal." },
   { formula: "C₂H₄", nombre: "Etileno", info: "Hace madurar las frutas y es la base del plástico polietileno." },
@@ -40,7 +40,7 @@ const COMPUESTOS = [
   { formula: "C₆H₆", nombre: "Benceno", info: "Anillo de seis carbonos; base de muchos productos industriales. Es tóxico." },
   { formula: "C₈H₁₈", nombre: "Octano", info: "Componente de la gasolina; de él viene el «octanaje»." },
 
-  // --- Orgánicos con oxígeno o nitrógeno ---
+  { seccion: "Compuesto orgánico" }, // --- Orgánicos con oxígeno o nitrógeno ---
   { formula: "CH₃OH", nombre: "Metanol", comun: "alcohol de madera", info: "Combustible y solvente. Es tóxico: no se debe beber." },
   { formula: "C₂H₅OH", nombre: "Etanol", info: "El alcohol de las bebidas y del alcohol antiséptico." },
   { formula: "CH₂O", nombre: "Formaldehído", info: "Gas de olor fuerte; disuelto en agua (formol) conserva muestras biológicas." },
@@ -52,7 +52,7 @@ const COMPUESTOS = [
   { formula: "CO(NH₂)₂", nombre: "Urea", info: "Se encuentra en la orina; se usa como fertilizante." },
   { formula: "NH₂CH₂COOH", nombre: "Glicina", info: "El aminoácido más simple; forma parte de las proteínas." },
 
-  // --- Ácidos ---
+  { seccion: "Ácido" }, // --- Ácidos ---
   { formula: "HNO₃", nombre: "Ácido nítrico", info: "Ácido fuerte que se usa para fabricar fertilizantes. Es corrosivo." },
   { formula: "H₂CO₃", nombre: "Ácido carbónico", info: "Se forma cuando el CO₂ se disuelve en agua, como en las gaseosas." },
   { formula: "H₃PO₄", nombre: "Ácido fosfórico", info: "Se usa en fertilizantes y le da acidez a algunas gaseosas de cola." },
@@ -60,7 +60,7 @@ const COMPUESTOS = [
   { formula: "HClO", nombre: "Ácido hipocloroso", info: "Se forma al clorar el agua y es lo que la desinfecta." },
   { formula: "H₃BO₃", nombre: "Ácido bórico", info: "Antiséptico suave; también se usa contra las cucarachas." },
 
-  // --- Óxidos de no metales ---
+  { seccion: "Óxido de no metal" }, // --- Óxidos de no metales ---
   { formula: "CO", nombre: "Monóxido de carbono", info: "Gas tóxico, sin color ni olor; se forma cuando algo se quema con poco oxígeno." },
   { formula: "CO₂", nombre: "Dióxido de carbono", info: "El gas que exhalamos y que las plantas usan en la fotosíntesis." },
   { formula: "NO", nombre: "Monóxido de nitrógeno", info: "Gas que se forma en los motores de los carros y con los rayos." },
@@ -74,7 +74,7 @@ const COMPUESTOS = [
   { formula: "GeO₂", nombre: "Dióxido de germanio", info: "Se usa en la fibra óptica." },
   { formula: "As₂O₃", nombre: "Trióxido de arsénico", info: "Veneno famoso en la historia; hoy también es un medicamento contra un tipo de leucemia." },
 
-  // --- Óxidos de metales ---
+  { seccion: "Óxido de metal" }, // --- Óxidos de metales ---
   { formula: "Li₂O", nombre: "Óxido de litio", info: "Se usa en cerámicas y vidrios." },
   { formula: "Na₂O", nombre: "Óxido de sodio", info: "Sólido blanco que con agua forma hidróxido de sodio." },
   { formula: "K₂O", nombre: "Óxido de potasio", info: "El potasio de los fertilizantes se expresa como K₂O en las etiquetas." },
@@ -104,7 +104,7 @@ const COMPUESTOS = [
   { formula: "In₂O₃", nombre: "Óxido de indio", info: "Mezclado con estaño forma la capa conductora transparente de las pantallas táctiles." },
   { formula: "UO₂", nombre: "Dióxido de uranio", info: "Combustible de las centrales nucleares." },
 
-  // --- Haluros (con F, Cl, Br, I) ---
+  { seccion: "Haluro" }, // --- Haluros (con F, Cl, Br, I) ---
   { formula: "NaCl", nombre: "Cloruro de sodio", comun: "sal de mesa", info: "Forma cristales cúbicos. Es la sal que usamos para cocinar." },
   { formula: "KCl", nombre: "Cloruro de potasio", info: "Se usa como sustituto de la sal y en fertilizantes." },
   { formula: "LiCl", nombre: "Cloruro de litio", info: "Absorbe con fuerza la humedad del aire." },
@@ -138,7 +138,7 @@ const COMPUESTOS = [
   { formula: "KrF₂", nombre: "Difluoruro de criptón", info: "Compuesto raro de un gas noble; es un oxidante muy fuerte." },
   { formula: "NH₄Cl", nombre: "Cloruro de amonio", info: "Se usa en pilas secas y como fundente para soldar." },
 
-  // --- Sulfuros, nitruros, carburos y semiconductores ---
+  { seccion: "Sulfuro, nitruro o carburo" }, // --- Sulfuros, nitruros, carburos y semiconductores ---
   { formula: "FeS", nombre: "Sulfuro de hierro(II)", info: "Sólido de color gris oscuro." },
   { formula: "FeS₂", nombre: "Disulfuro de hierro", comun: "pirita", info: "Mineral dorado conocido como «oro de los tontos»." },
   { formula: "ZnS", nombre: "Sulfuro de zinc", info: "Se usa en pinturas que brillan en la oscuridad." },
@@ -166,7 +166,7 @@ const COMPUESTOS = [
   { formula: "Bi₂Te₃", nombre: "Telururo de bismuto", info: "Genera electricidad a partir de diferencias de temperatura." },
   { formula: "LaB₆", nombre: "Hexaboruro de lantano", info: "Emite los electrones en los microscopios electrónicos." },
 
-  // --- Hidróxidos ---
+  { seccion: "Hidróxido" }, // --- Hidróxidos ---
   { formula: "NaOH", nombre: "Hidróxido de sodio", comun: "soda cáustica", info: "Se usa para fabricar jabón. Es muy corrosivo." },
   { formula: "KOH", nombre: "Hidróxido de potasio", comun: "potasa cáustica", info: "Se usa para fabricar jabones blandos y en pilas alcalinas." },
   { formula: "LiOH", nombre: "Hidróxido de litio", info: "Limpia el CO₂ del aire en naves espaciales y submarinos." },
@@ -175,7 +175,7 @@ const COMPUESTOS = [
   { formula: "Al(OH)₃", nombre: "Hidróxido de aluminio", info: "Antiácido; también se usa como retardante de llama." },
   { formula: "Cu(OH)₂", nombre: "Hidróxido de cobre(II)", info: "Sólido azul celeste." },
 
-  // --- Carbonatos ---
+  { seccion: "Carbonato" }, // --- Carbonatos ---
   { formula: "CaCO₃", nombre: "Carbonato de calcio", info: "Forma la tiza, el mármol y las conchas marinas." },
   { formula: "Na₂CO₃", nombre: "Carbonato de sodio", info: "Se usa para fabricar vidrio y detergentes." },
   { formula: "NaHCO₃", nombre: "Bicarbonato de sodio", info: "Se usa en repostería y como antiácido." },
@@ -186,7 +186,7 @@ const COMPUESTOS = [
   { formula: "CaMg(CO₃)₂", nombre: "Dolomita", info: "Roca que forma montañas enteras, como los Dolomitas en Italia." },
   { formula: "Cu₂CO₃(OH)₂", nombre: "Malaquita", info: "Mineral verde con bandas; se usa en joyería." },
 
-  // --- Sulfatos ---
+  { seccion: "Sulfato" }, // --- Sulfatos ---
   { formula: "CaSO₄", nombre: "Sulfato de calcio", info: "Su forma hidratada es el yeso, usado en construcción." },
   { formula: "CuSO₄", nombre: "Sulfato de cobre(II)", info: "Hidratado forma cristales azules; se usa como fungicida." },
   { formula: "Na₂SO₄", nombre: "Sulfato de sodio", info: "Se usa en los detergentes en polvo." },
@@ -199,7 +199,7 @@ const COMPUESTOS = [
   { formula: "(NH₄)₂SO₄", nombre: "Sulfato de amonio", info: "Fertilizante muy usado." },
   { formula: "KAl(SO₄)₂", nombre: "Alumbre de potasio", info: "La «piedra de alumbre» que se usa como desodorante natural." },
 
-  // --- Nitratos, fosfatos y otras sales ---
+  { seccion: "Sal" }, // --- Nitratos, fosfatos y otras sales ---
   { formula: "KNO₃", nombre: "Nitrato de potasio", comun: "salitre", info: "Fertilizante; también se usa para curar carnes." },
   { formula: "NaNO₃", nombre: "Nitrato de sodio", comun: "salitre de Chile", info: "Fertilizante que se extrae del desierto de Atacama." },
   { formula: "AgNO₃", nombre: "Nitrato de plata", info: "Mancha la piel de negro; se usa en medicina para cauterizar." },
@@ -213,7 +213,7 @@ const COMPUESTOS = [
   { formula: "Na₂B₄O₇", nombre: "Bórax", info: "Limpiador; también se usa para hacer slime." },
   { formula: "Na₂S₂O₃", nombre: "Tiosulfato de sodio", info: "Fijador en el revelado de fotografías." },
 
-  // --- Minerales y materiales ---
+  { seccion: "Mineral o material" }, // --- Minerales y materiales ---
   { formula: "Mg₂SiO₄", nombre: "Olivino", info: "Mineral verde abundante en el manto de la Tierra; su gema es el peridoto." },
   { formula: "ZrSiO₄", nombre: "Circón", info: "Algunos cristales de circón son los minerales más antiguos de la Tierra." },
   { formula: "Be₃Al₂Si₆O₁₈", nombre: "Berilo", info: "Las esmeraldas son berilo con un poco de cromo." },
@@ -225,6 +225,14 @@ const COMPUESTOS = [
   { formula: "Nd₂Fe₁₄B", nombre: "Imán de neodimio", info: "Los imanes permanentes más fuertes que existen." },
   { formula: "Pt(NH₃)₂Cl₂", nombre: "Cisplatino", info: "Medicamento contra el cáncer." }
 ];
+
+// Cada compuesto toma el tipo de la sección en la que está
+const COMPUESTOS = [];
+COMPUESTOS_CRUDOS.reduce((tipo, c) => {
+  if (c.seccion) return c.seccion;
+  COMPUESTOS.push({ ...c, tipo });
+  return tipo;
+}, '');
 
 // --- Fórmula → { símbolo: cantidad }. Entiende subíndices y paréntesis: Ca(OH)₂, CO(NH₂)₂ ---
 const SUBINDICES = '₀₁₂₃₄₅₆₇₈₉';

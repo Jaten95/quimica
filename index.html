@@ -2,86 +2,184 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tabla periódica QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
-  header { padding: 12px; text-align: center; font-weight: 600; font-size: 18px; }
-  main { max-width: 420px; margin: 0 auto; padding: 0 12px 24px; }
-  #escena { position: relative; min-height: 340px; background: #000; border-radius: 12px; overflow: hidden; }
-  #lector { position: relative; z-index: 1; width: 100%; }
-  #capa { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
-  #estado { text-align: center; font-size: 14px; color: #bbb; padding: 10px; min-height: 18px; }
-  .panel { margin: 12px 0; padding: 16px; border-radius: 12px; background: #1e1e1e; }
-  #ficha, #resultado { display: none; }
-  .numero { font-size: 14px; color: #aaa; }
-  .simbolo { font-size: 56px; font-weight: 700; line-height: 1; color: #7fd1ff; }
-  .nombre { font-size: 24px; margin: 8px 0; }
-  .dato { font-size: 15px; margin: 4px 0; }
-  button { width: 100%; padding: 12px; font-size: 16px; margin-top: 12px; border: 0; border-radius: 8px; background: #333; color: #fff; }
-  button:disabled { opacity: .4; }
-  h2 { font-size: 17px; margin: 0 0 10px; }
+  :root {
+    --pizarra: #17222e;
+    --pizarra-alta: #1f2d3b;
+    --linea: rgba(156, 195, 213, 0.2);
+    --tinta: #e6edf2;
+    --tinta-suave: #a3b5c4;
+    --vidrio: #9cc3d5;
+    --llama: #4aa3ff;
+    --reactivo: #ffd166;
+    --papel: #f3efe2;
+    --tinta-papel: #1c2228;
+    --texto: 'Atkinson Hyperlegible', system-ui, sans-serif;
+    --tabla: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--pizarra); color: var(--tinta); font-family: var(--texto); font-size: 16px; line-height: 1.45; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--llama); outline-offset: 2px; }
+
+  .app { display: grid; grid-template-columns: 1fr; }
+
+  /* ---------- Cámara ---------- */
+  #camara { position: relative; height: 60vh; min-height: 320px; background: #05080b; overflow: hidden; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #video.espejo { transform: scaleX(-1); }
+  #capa { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  .cambiar {
+    position: absolute; top: 12px; right: 14px; z-index: 6; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(12, 20, 28, 0.6); color: #fff; font-size: 14px;
+  }
+  .marca { position: absolute; top: 14px; left: 18px; z-index: 6; margin: 0; font-family: var(--tabla); font-weight: 600; font-size: 22px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+  #estado {
+    position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; margin: 0;
+    padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--llama);
+    background: rgba(12, 20, 28, 0.78); backdrop-filter: blur(6px); font-size: 15px;
+  }
+
+  /* ---------- Panel ---------- */
+  #panel { padding: 22px 22px 30px; }
+  #panel h2 { font-size: 15px; font-weight: 700; color: var(--tinta-suave); margin: 22px 0 8px; }
+
+  .bienvenida h1 { font-family: var(--tabla); font-weight: 700; font-size: 40px; line-height: 1.02; margin: 4px 0 12px; }
+  .bienvenida p { color: var(--tinta-suave); margin: 0 0 10px; max-width: 46ch; }
+
+  /* Ficha de elemento: una casilla de tabla periódica */
+  .cabecera { display: flex; gap: 18px; align-items: center; }
+  .casilla {
+    flex: none; width: 132px; height: 148px; padding: 10px 12px; border-radius: 6px; color: #10161c;
+    display: grid; grid-template-rows: auto 1fr auto; font-family: var(--tabla);
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.12);
+  }
+  .casilla-arriba { display: flex; justify-content: space-between; font-size: 17px; font-weight: 600; }
+  .casilla-simbolo { font-size: 66px; font-weight: 700; line-height: 1; align-self: center; }
+  .casilla-nombre { font-size: 17px; font-weight: 600; }
+  .cabecera h1 { font-family: var(--tabla); font-weight: 700; font-size: 38px; line-height: 1; margin: 0 0 6px; }
+  .cabecera p { margin: 0; color: var(--tinta-suave); }
+
+  /* Ficha de compuesto: etiqueta de frasco de reactivo */
+  .etiqueta {
+    background: var(--papel); color: var(--tinta-papel); border-radius: 4px; padding: 0 18px 14px;
+    border-top: 10px solid var(--reactivo); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  }
+  .etiqueta-formula { font-family: var(--tabla); font-weight: 700; font-size: 64px; line-height: 1.05; padding-top: 6px; }
+  .etiqueta-nombre { font-family: var(--tabla); font-weight: 600; font-size: 26px; line-height: 1.1; }
+  .etiqueta-comun { font-size: 15px; color: #4b5560; margin-top: 2px; }
+  .etiqueta-pie { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, 0.18); font-size: 14px; color: #39424b; }
+
+  /* Así se ve */
+  .vista { margin: 20px 0 0; }
+  .vista canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; }
+  .vista figcaption { margin-top: 8px; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .vista .aprox { font-size: 13px; color: var(--tinta-suave); white-space: nowrap; }
+
+  /* Datos */
+  .datos { display: grid; grid-template-columns: auto 1fr; margin: 0; border-top: 1px solid var(--linea); }
+  .datos dt, .datos dd { padding: 8px 0; border-bottom: 1px solid var(--linea); margin: 0; }
+  .datos dt { color: var(--tinta-suave); padding-right: 16px; }
+  .datos dd { text-align: right; font-weight: 700; }
+
+  .dato { margin: 18px 0 0; font-size: 17px; max-width: 52ch; }
+
+  /* Composición */
+  .componentes { display: grid; gap: 6px; }
+  .componente {
+    display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: center; text-align: left;
+    background: none; border: 0; padding: 6px 0; cursor: pointer; border-bottom: 1px solid var(--linea);
+  }
+  .componente .punto { width: 14px; height: 14px; border-radius: 50%; }
+  .componente .barra { grid-column: 2 / 4; height: 5px; border-radius: 3px; background: var(--pizarra-alta); overflow: hidden; }
+  .componente .barra span { display: block; height: 100%; background: var(--vidrio); }
+  .componente .pct { font-weight: 700; }
+
+  .ecuacion { font-family: var(--tabla); font-size: 26px; font-weight: 600; padding: 10px 14px; border-radius: 6px; background: var(--pizarra-alta); overflow-x: auto; white-space: nowrap; }
+
+  .enlaces { display: flex; flex-wrap: wrap; gap: 8px; }
+  .enlace {
+    display: inline-flex; gap: 8px; align-items: baseline; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    background: var(--pizarra-alta); border: 1px solid var(--linea); text-align: left;
+  }
+  .enlace b { font-family: var(--tabla); font-size: 20px; color: var(--reactivo); }
+  .ayuda { color: var(--tinta-suave); font-size: 14px; margin: 8px 0 0; }
+
+  /* Mesa */
+  .mesa { margin-top: 26px; padding-top: 4px; border-top: 1px solid var(--linea); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { width: auto; margin: 0; padding: 8px 12px; font-size: 15px; border-radius: 999px; background: #2a2a2a; border: 1px solid #444; }
-  .chip b { color: #7fd1ff; }
-  .vacio { font-size: 14px; color: #888; }
-  #resultado { background: #1a2a1c; }
-  .formula { font-size: 48px; font-weight: 700; line-height: 1.1; color: #9be28f; }
-  .ecuacion { font-size: 16px; margin: 8px 0; padding: 8px; border-radius: 6px; background: #111; text-align: center; }
-  .tambien { font-size: 14px; color: #ccc; margin: 8px 0 0; padding-left: 18px; }
-  .nota { font-size: 12px; color: #777; text-align: center; margin-top: 16px; }
+  .chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 7px 12px; border-radius: 999px; background: var(--pizarra-alta); border: 1px solid var(--linea); cursor: pointer; }
+  .chip b { font-family: var(--tabla); font-size: 19px; color: var(--vidrio); }
+  .chip .quitar { color: var(--tinta-suave); }
+  .boton { margin-top: 12px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--linea); background: transparent; cursor: pointer; }
+  .boton:disabled { opacity: 0.4; cursor: default; }
+  .nota { font-size: 13px; color: var(--tinta-suave); margin: 22px 0 0; }
+
+  /* Tablet o computador en horizontal: cámara a la izquierda, información a la derecha */
+  @media (min-width: 760px) and (orientation: landscape) {
+    .app { grid-template-columns: minmax(0, 1.45fr) minmax(360px, 1fr); height: 100vh; height: 100dvh; }
+    #camara { height: 100vh; height: 100dvh; }
+    #panel { height: 100vh; height: 100dvh; overflow-y: auto; }
+  }
 </style>
 </head>
 <body>
-<header>Escanea una carta</header>
-<main>
-  <div id="escena">
-    <div id="lector"></div>
-    <canvas id="capa"></canvas>
-  </div>
-  <div id="estado">Apunta la cámara a una carta</div>
+<div class="app">
+  <main id="camara" aria-label="Cámara">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="capa" aria-hidden="true"></canvas>
+    <p class="marca">Tabla periódica QR</p>
+    <button id="cambiar" class="cambiar" type="button">Cambiar cámara</button>
+    <p id="estado" role="status">Apunta la cámara a una carta</p>
+  </main>
 
-  <div id="ficha" class="panel">
-    <div class="numero" id="f-num"></div>
-    <div class="simbolo" id="f-sim"></div>
-    <div class="nombre" id="f-nombre"></div>
-    <div class="dato">Masa atómica: <span id="f-masa"></span></div>
-    <div class="dato">Categoría: <span id="f-cat"></span></div>
-  </div>
+  <aside id="panel">
+    <section id="bienvenida" class="bienvenida">
+      <h1>Junta elementos y mira qué se forma</h1>
+      <p>Pon una carta frente a la cámara. Cuando las cartas de la mesa forman un compuesto real, se combinan solas.</p>
+      <p>Para repetir un elemento, usa otra copia de la carta o saca la misma de la cámara y muéstrala de nuevo después de unos 3 segundos.</p>
+    </section>
 
-  <section id="resultado" class="panel">
-    <div class="numero" id="r-elementos"></div>
-    <div class="formula" id="r-formula"></div>
-    <div class="nombre" id="r-nombre"></div>
-    <div class="numero">Formación a partir de sus elementos</div>
-    <div class="ecuacion" id="r-ecuacion"></div>
-    <div class="dato" id="r-info"></div>
-    <ul class="tambien" id="r-tambien"></ul>
-  </section>
+    <article id="detalle" hidden>
+      <div id="cabecera"></div>
+      <figure class="vista">
+        <canvas id="vista" aria-hidden="true"></canvas>
+        <figcaption><span id="aspecto"></span><span class="aprox">Ilustración aproximada</span></figcaption>
+      </figure>
+      <dl id="datos" class="datos"></dl>
+      <div id="extra"></div>
+    </article>
 
-  <section class="panel">
-    <h2>Mesa (<span id="cuenta">0</span>)</h2>
-    <div class="chips" id="chips"></div>
-    <div class="vacio" id="vacio">Escanea cartas para ponerlas en la mesa. Toca una para quitarla.</div>
-    <div class="vacio">Para usar el mismo elemento otra vez, saca la carta de la cámara y vuelve a mostrarla después de unos 3 segundos.</div>
-    <button id="limpiar" disabled>Limpiar mesa</button>
-  </section>
+    <section class="mesa">
+      <h2>En la mesa (<span id="cuenta">0</span>)</h2>
+      <div class="chips" id="chips"></div>
+      <p class="ayuda" id="vacio">Escanea cartas para ponerlas aquí. Toca una para quitarla.</p>
+      <button id="limpiar" class="boton" disabled>Limpiar mesa</button>
+    </section>
 
-  <div class="nota">Las combinaciones salen de una tabla de compuestos conocidos. Es solo informativo.</div>
-</main>
+    <p class="nota">Las combinaciones salen de una tabla de compuestos reales. Es solo informativo.</p>
+  </aside>
+</div>
 
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="elementos.js?v=7"></script>
-<script src="reacciones.js?v=7"></script>
-<script src="escena.js?v=7"></script>
+<script src="elementos.js?v=8"></script>
+<script src="reacciones.js?v=8"></script>
+<script src="escena.js?v=8"></script>
+<script src="apariencia.js?v=8"></script>
+<script src="vista.js?v=8"></script>
+<script src="lector.js?v=8"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
   const $ = id => document.getElementById(id);
   const estado = $('estado');
-  const ficha = $('ficha');
-  const resultado = $('resultado');
   const escena = new Escena($('capa'));
+  const vista = new VistaReal($('vista'));
   // La mesa son grupos de cartas: un grupo de 1 carta es un átomo; de varias, un compuesto.
   // El orden de los grupos es el mismo que el de las figuras en la escena.
   let grupos = cargarMesa();
@@ -92,6 +190,13 @@
   const ultimaVista = new Map(); // carta física → última vez que se leyó su QR
   const retiradas = new Set();   // cartas quitadas de la mesa: se ignoran hasta que salgan de la cámara
   let graciaHasta = 0;           // al abrir la cámara o volver a la pestaña, solo se registra lo que ya está en vista
+
+  // Colores de las casillas, como en las tablas periódicas impresas
+  const COLOR_CASILLA = {
+    'no metal': '#8fd694', 'gas noble': '#a6c8ff', 'alcalino': '#ff9e80', 'alcalinotérreo': '#ffc979',
+    'metal de transición': '#f7b2c9', 'metal postransición': '#b8c4d6', 'metaloide': '#d8d384',
+    'halógeno': '#7fe0d0', 'lantánido': '#d7b8f5', 'actínido': '#f5a6a6'
+  };
 
   // --- Cartas ---
   // QR: símbolo y, si es copia impresa, su número: "H", "H-2", "H-3".
@@ -134,8 +239,7 @@
       const cartas = indices.flatMap(i => lista[i]);
       const r = buscarCompuesto(conteoDe(cartas));
       if (!r) continue;
-      const puntos = cartas.length;
-      if (!mejor || puntos > mejor.puntos) mejor = { r, indices, cartas, puntos };
+      if (!mejor || cartas.length > mejor.cartas.length) mejor = { r, indices, cartas };
     }
     return mejor;
   }
@@ -172,28 +276,43 @@
     try { localStorage.setItem(CLAVE_MESA, JSON.stringify({ v: 2, grupos })); } catch (e) { /* sin almacenamiento */ }
   }
 
+  // --- Utilidades de la interfaz ---
+  function crear(tag, clase, texto) {
+    const n = document.createElement(tag);
+    if (clase) n.className = clase;
+    if (texto !== undefined) n.textContent = texto;
+    return n;
+  }
+
+  const numero = (x, decimales = 2) => x.toLocaleString('es-CO', { maximumFractionDigits: decimales });
+  const capitalizar = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const masaTexto = masa => masa.replace('.', ',');
+
   function pintarChips() {
     const chips = $('chips');
     chips.replaceChildren();
     const cartas = cartasDe(grupos);
     cartas.forEach(id => {
       const carta = leerCarta(id, true);
-      const chip = document.createElement('button');
-      chip.className = 'chip';
-      const b = document.createElement('b');
-      b.textContent = carta.s;
-      chip.append(b, ' ' + porSimbolo[carta.s].nombre +
-        (carta.copia > 1 ? ' #' + carta.copia : '') +
-        (carta.vez > 1 ? ' (' + carta.vez + '.ª vez)' : '') + ' ✕');
+      const chip = crear('button', 'chip');
+      chip.type = 'button';
+      chip.setAttribute('aria-label', 'Quitar ' + porSimbolo[carta.s].nombre + ' de la mesa');
+      chip.append(
+        crear('b', '', carta.s),
+        crear('span', '', porSimbolo[carta.s].nombre +
+          (carta.copia > 1 ? ' #' + carta.copia : '') +
+          (carta.vez > 1 ? ' (' + carta.vez + '.ª vez)' : '')),
+        crear('span', 'quitar', '✕')
+      );
       chip.addEventListener('click', () => quitarCarta(id));
       chips.appendChild(chip);
     });
     $('cuenta').textContent = cartas.length;
-    $('vacio').style.display = cartas.length ? 'none' : 'block';
+    $('vacio').hidden = cartas.length > 0;
     $('limpiar').disabled = cartas.length === 0;
   }
 
-  // Pistas con cualquier parte de la mesa: "Prueba: +1 Na → NaClO · +1 Cl → Cl₂"
+  // Pistas con cualquier parte de la mesa: "Prueba: +1 Na → NaClO, o +1 Cl → Cl₂"
   function pistasMesa() {
     const base = grupos.slice(-8);
     const mejores = new Map();
@@ -207,21 +326,157 @@
       });
     }
     return [...mejores.values()]
-      .sort((a, b) => a.n - b.n || b.usadas - a.usadas || b.mismos - a.mismos || totalDe(a.c.receta) - totalDe(b.c.receta))
+      .sort((a, b) => a.n - b.n || b.usadas - a.usadas || b.mismos - a.mismos || a.c.cartas - b.c.cartas)
       .slice(0, 2);
   }
 
   function actualizarEstado(formado) {
     const lista = pistasMesa();
     const sugerencia = lista.length
-      ? 'Prueba: ' + lista.map(p => Object.entries(p.faltan).map(([s, k]) => '+' + k + ' ' + s).join(' ') + ' → ' + p.c.formula).join(' · ')
+      ? 'Prueba: ' + lista.map(p => Object.entries(p.faltan).map(([s, k]) => '+' + k + ' ' + s).join(' ') + ' → ' + p.c.formula).join(', o ')
       : '';
     if (!grupos.length) {
       estado.textContent = 'Apunta la cámara a una carta';
     } else if (formado) {
-      estado.textContent = '¡' + formado.formula + '! ' + (sugerencia || 'Escanea otra carta para seguir combinando.');
+      estado.textContent = '¡Se formó ' + formado.formula + '! ' + (sugerencia || 'Escanea otra carta para seguir combinando.');
     } else {
       estado.textContent = sugerencia || 'No combina con lo que hay en la mesa. Escanea otra carta o quita una.';
+    }
+  }
+
+  // --- Panel de información ---
+  function abrirDetalle() {
+    $('bienvenida').hidden = true;
+    $('detalle').hidden = false;
+    $('panel').scrollTop = 0;
+  }
+
+  function pintarDatos(filas) {
+    const dl = $('datos');
+    dl.replaceChildren();
+    filas.forEach(([clave, valor]) => dl.append(crear('dt', '', clave), crear('dd', '', valor)));
+  }
+
+  function titulo(texto) { return crear('h2', '', texto); }
+
+  function botonCompuesto(c) {
+    const b = crear('button', 'enlace');
+    b.type = 'button';
+    b.append(crear('b', '', c.formula), crear('span', '', c.nombre));
+    b.addEventListener('click', () => mostrarCompuesto(c));
+    return b;
+  }
+
+  function mostrarElemento(e) {
+    const ap = aparienciaElemento(e);
+    const grupo = grupoDe(e.n);
+
+    const casilla = crear('div', 'casilla');
+    casilla.style.background = COLOR_CASILLA[e.categoria] || '#cccccc';
+    const arriba = crear('div', 'casilla-arriba');
+    arriba.append(crear('span', '', e.n), crear('span', '', masaTexto(e.masa)));
+    casilla.append(arriba, crear('div', 'casilla-simbolo', e.s), crear('div', 'casilla-nombre', e.nombre));
+    const texto = crear('div');
+    texto.append(crear('h1', '', e.nombre), crear('p', '', capitalizar(e.categoria)));
+    const cabecera = crear('header', 'cabecera');
+    cabecera.append(casilla, texto);
+    $('cabecera').replaceChildren(cabecera);
+
+    vista.mostrar(ap, e.s);
+    $('aspecto').textContent = ap.descripcion;
+
+    pintarDatos([
+      ['Número atómico', String(e.n)],
+      ['Masa atómica', masaTexto(e.masa) + ' u'],
+      ['Período', String(periodoDe(e.n))],
+      ['Grupo', grupo ? String(grupo) : (e.categoria === 'lantánido' ? 'Lantánidos' : 'Actínidos')],
+      ['Estado a 25 °C', estadoDe(ap)],
+      ['Electrones por capa', capasDe(e.n).join(', ')]
+    ]);
+
+    const extra = $('extra');
+    extra.replaceChildren();
+    const forma = COMPUESTOS.filter(c => c.receta[e.s]).sort((a, b) => a.cartas - b.cartas);
+    extra.append(titulo('Puede formar'));
+    if (!forma.length) {
+      extra.append(crear('p', 'ayuda', 'Todavía no forma compuestos en esta tabla.'));
+    } else {
+      const enlaces = crear('div', 'enlaces');
+      forma.slice(0, 10).forEach(c => enlaces.append(botonCompuesto(c)));
+      extra.append(enlaces);
+      if (forma.length > 10) extra.append(crear('p', 'ayuda', 'Y ' + (forma.length - 10) + ' compuestos más.'));
+    }
+    abrirDetalle();
+  }
+
+  function mostrarCompuesto(r, cartas) {
+    const ap = aparienciaCompuesto(r);
+    const { partes, total } = composicionDe(r);
+
+    const etiqueta = crear('div', 'etiqueta');
+    etiqueta.append(crear('div', 'etiqueta-formula', r.formula), crear('div', 'etiqueta-nombre', r.nombre));
+    if (r.comun) etiqueta.append(crear('div', 'etiqueta-comun', 'También se conoce como ' + r.comun));
+    const pie = crear('div', 'etiqueta-pie');
+    pie.append(crear('span', '', r.tipo), crear('span', '', numero(total) + ' g/mol'));
+    etiqueta.append(pie);
+    $('cabecera').replaceChildren(etiqueta);
+
+    vista.mostrar(ap, r.formula);
+    $('aspecto').textContent = ap.descripcion;
+
+    const filas = [
+      ['Tipo', r.tipo],
+      ['Estado a 25 °C', estadoDe(ap)],
+      ['Masa molar', numero(total) + ' g/mol'],
+      ['Átomos por fórmula', String(r.cartas)]
+    ];
+    if (cartas) filas.push(['Cartas en la mesa', textoConteo(conteoDe(cartas))]);
+    pintarDatos(filas);
+
+    const extra = $('extra');
+    extra.replaceChildren();
+    extra.append(crear('p', 'dato', r.info));
+
+    extra.append(titulo('Composición'));
+    const lista = crear('div', 'componentes');
+    partes.forEach(p => {
+      const el = porSimbolo[p.s];
+      const fila = crear('button', 'componente');
+      fila.type = 'button';
+      const punto = crear('span', 'punto');
+      punto.style.background = colorDe(el);
+      const barra = crear('span', 'barra');
+      const relleno = crear('span');
+      relleno.style.width = p.porcentaje.toFixed(1) + '%';
+      barra.append(relleno);
+      fila.append(punto, crear('span', '', p.cantidad + ' × ' + el.nombre), crear('span', 'pct', numero(p.porcentaje, 1) + ' %'), barra);
+      fila.addEventListener('click', () => mostrarElemento(el));
+      lista.append(fila);
+    });
+    extra.append(lista);
+
+    extra.append(titulo('Cómo se forma a partir de sus elementos'), crear('div', 'ecuacion', ecuacionDe(r)));
+
+    const otras = otrasCantidades(r);
+    if (otras.length) {
+      extra.append(titulo('Con otras cantidades de los mismos elementos'));
+      const enlaces = crear('div', 'enlaces');
+      otras.slice(0, 6).forEach(c => enlaces.append(botonCompuesto(c)));
+      extra.append(enlaces);
+    }
+    abrirDetalle();
+  }
+
+  // Muestra en el panel lo último que hay en la mesa
+  function mostrarUltimo() {
+    const ultimo = grupos[grupos.length - 1];
+    if (!ultimo) {
+      $('detalle').hidden = true;
+      $('bienvenida').hidden = false;
+    } else if (ultimo.length > 1) {
+      mostrarCompuesto(buscarCompuesto(conteoDe(ultimo)), ultimo);
+    } else {
+      mostrarElemento(porSimbolo[simboloDe(ultimo[0])]);
     }
   }
 
@@ -232,10 +487,7 @@
       e.nacio = 0;
       return e;
     }));
-    const ultimoCompuesto = [...grupos].reverse().find(g => g.length > 1);
-    if (ultimoCompuesto) mostrarResultado(buscarCompuesto(conteoDe(ultimoCompuesto)), ultimoCompuesto);
-    else resultado.style.display = 'none';
-    ficha.style.display = 'none';
+    mostrarUltimo();
     pintarChips();
     actualizarEstado(null);
   }
@@ -258,42 +510,11 @@
     reconstruir();
   }
 
-  // --- Paneles ---
-  function mostrarFicha(el) {
-    $('f-num').textContent = 'Número atómico ' + el.n;
-    $('f-sim').textContent = el.s;
-    $('f-nombre').textContent = el.nombre;
-    $('f-masa').textContent = el.masa;
-    $('f-cat').textContent = el.categoria;
-    ficha.style.display = 'block';
-  }
-
-  function mostrarResultado(r, cartas) {
-    $('r-elementos').textContent = 'Cartas: ' + textoConteo(conteoDe(cartas));
-    $('r-formula').textContent = r.formula;
-    $('r-nombre').textContent = r.nombre + (r.comun ? ' (' + r.comun + ')' : '');
-    $('r-ecuacion').textContent = ecuacionDe(r);
-    $('r-info').textContent = r.info;
-    const lista = $('r-tambien');
-    lista.replaceChildren();
-    otrasCantidades(r).slice(0, 4).forEach(o => {
-      const li = document.createElement('li');
-      li.textContent = 'Con ' + textoConteo(o.receta) + ': ' + o.formula + ' · ' + o.nombre;
-      lista.appendChild(li);
-    });
-    (r.tambien || []).forEach(t => {
-      const li = document.createElement('li');
-      li.textContent = 'También: ' + t;
-      lista.appendChild(li);
-    });
-    resultado.style.display = 'block';
-  }
-
   // --- Escaneo (la cámara no se pausa: cada carta nueva entra a la escena) ---
   function onLectura(texto) {
     const carta = leerCarta(texto, false);
     if (!carta) {
-      if (!ocupado) estado.textContent = 'QR no reconocido: "' + texto + '"';
+      if (!ocupado) estado.textContent = 'Ese QR no es de una carta de elemento.';
       return;
     }
 
@@ -324,8 +545,7 @@
     grupos.push([id]);
     guardarMesa();
     pintarChips();
-    mostrarFicha(el);
-    resultado.style.display = 'none';
+    mostrarElemento(el);
     escena.agregar(escena.atomo(el));
 
     const combo = mejorCombinacion(grupos);
@@ -339,8 +559,7 @@
       grupos = aplicarCombinacion(grupos, combo);
       guardarMesa();
       escena.fusionar(combo.r, combo.indices).then(() => {
-        ficha.style.display = 'none';
-        mostrarResultado(combo.r, combo.cartas);
+        mostrarCompuesto(combo.r, combo.cartas);
         actualizarEstado(combo.r);
         try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
         ocupado = false;
@@ -363,17 +582,30 @@
     if (!document.hidden) graciaHasta = performance.now() + 1500;
   });
 
-  const escaner = new Html5Qrcode('lector');
-  escaner.start(
-    { facingMode: 'environment' },
-    { fps: 10, qrbox: 250 },
-    onLectura,
-    () => {} // errores por cuadro sin QR: se ignoran
-  ).then(() => {
-    graciaHasta = performance.now() + 1500;
-  }).catch(err => {
-    estado.textContent = 'No se pudo abrir la cámara. Revisa los permisos y que la página use HTTPS. (' + err + ')';
+  // --- Cámara ---
+  const lector = new LectorQR($('video'), onLectura);
+
+  function mensajeCamara(err) {
+    if (err && err.name === 'NotAllowedError') return 'Permite el uso de la cámara en el navegador para leer las cartas.';
+    if (err && err.name === 'NotFoundError') return 'No se encontró ninguna cámara en este dispositivo.';
+    return 'No se pudo abrir la cámara. ' + (err && err.message ? err.message : '');
+  }
+
+  function arrancar(camara) {
+    return lector.iniciar(camara)
+      .then(() => { graciaHasta = performance.now() + 1500; })
+      .catch(err => { estado.textContent = mensajeCamara(err); });
+  }
+
+  $('cambiar').addEventListener('click', () => {
+    const otra = lector.camara === 'environment' ? 'user' : 'environment';
+    try { localStorage.setItem('quimica.camara', otra); } catch (e) { /* sin almacenamiento */ }
+    arrancar(otra);
   });
+
+  let camaraInicial = 'environment';
+  try { camaraInicial = localStorage.getItem('quimica.camara') || 'environment'; } catch (e) { /* sin almacenamiento */ }
+  arrancar(camaraInicial);
 </script>
 </body>
 </html>

@@ -154,7 +154,7 @@ function halo(c, x, y, r) {
 }
 
 function texto(c, s, x, y, tam, color, negrita, sombra = true) {
-  c.font = (negrita ? '700 ' : '') + Math.round(tam) + 'px system-ui, -apple-system, sans-serif';
+  c.font = (negrita ? '700 ' : '600 ') + Math.round(tam) + "px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif";
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   if (sombra) { c.shadowColor = 'rgba(0,0,0,0.85)'; c.shadowBlur = 6; }
@@ -352,7 +352,7 @@ class Escena {
     if (escala > 0.6) {
       const fF = Math.max(20, tam * 0.32);
       const fN = Math.max(12, tam * 0.15);
-      texto(c, ent.r.formula, x, y + R + fF * 0.85, fF, '#9be28f', true);
+      texto(c, ent.r.formula, x, y + R + fF * 0.85, fF, '#ffd166', true);
       texto(c, ent.r.nombre, x, y + R + fF * 1.6 + fN * 0.6, fN, '#ffffff', true);
     }
   }
