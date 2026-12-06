@@ -7,45 +7,176 @@
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
   header { padding: 12px; text-align: center; font-weight: 600; font-size: 18px; }
-  #lector { width: 100%; max-width: 420px; margin: 0 auto; }
-  #estado { text-align: center; font-size: 14px; color: #bbb; padding: 10px; }
-  #ficha { display: none; max-width: 420px; margin: 12px auto; padding: 16px; border-radius: 12px; background: #1e1e1e; }
+  main { max-width: 420px; margin: 0 auto; padding: 0 12px 24px; }
+  #lector { width: 100%; }
+  #estado { text-align: center; font-size: 14px; color: #bbb; padding: 10px; min-height: 18px; }
+  .panel { margin: 12px 0; padding: 16px; border-radius: 12px; background: #1e1e1e; }
+  #ficha, #resultado { display: none; }
   .numero { font-size: 14px; color: #aaa; }
   .simbolo { font-size: 72px; font-weight: 700; line-height: 1; color: #7fd1ff; }
   .nombre { font-size: 26px; margin: 8px 0; }
   .dato { font-size: 15px; margin: 4px 0; }
+  .aviso { font-size: 14px; color: #9be28f; margin-top: 8px; }
   button { width: 100%; padding: 12px; font-size: 16px; margin-top: 12px; border: 0; border-radius: 8px; background: #3a7bd5; color: #fff; }
+  button:disabled { opacity: .4; }
+  button.secundario { background: #333; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { width: auto; margin: 0; padding: 8px 12px; font-size: 15px; border-radius: 999px; background: #2a2a2a; border: 1px solid #444; }
+  .chip b { color: #7fd1ff; }
+  .vacio { font-size: 14px; color: #888; }
+  .fila { display: flex; gap: 8px; }
+  .fila button { flex: 1; }
+  @keyframes pulso { 0%, 100% { box-shadow: 0 0 0 0 rgba(127, 209, 255, .7); } 50% { box-shadow: 0 0 0 8px rgba(127, 209, 255, 0); } }
+  #combinar.listo { animation: pulso 1.4s infinite; }
+  #resultado { background: #1a2a1c; }
+  .formula { font-size: 52px; font-weight: 700; line-height: 1.1; color: #9be28f; }
+  .ecuacion { font-size: 16px; margin: 8px 0; padding: 8px; border-radius: 6px; background: #111; text-align: center; }
+  .tambien { font-size: 14px; color: #ccc; margin: 8px 0 0; padding-left: 18px; }
+  .nota { font-size: 12px; color: #777; text-align: center; margin-top: 16px; }
 </style>
 </head>
 <body>
 <header>Escanea una carta</header>
-<div id="lector"></div>
-<div id="estado">Apunta la cámara al QR de la carta</div>
+<main>
+  <div id="lector"></div>
+  <div id="estado">Apunta la cámara al QR de la carta</div>
 
-<div id="ficha">
-  <div class="numero" id="f-num"></div>
-  <div class="simbolo" id="f-sim"></div>
-  <div class="nombre" id="f-nombre"></div>
-  <div class="dato">Masa atómica: <span id="f-masa"></span></div>
-  <div class="dato">Categoría: <span id="f-cat"></span></div>
-  <button id="otra">Escanear otra</button>
-</div>
+  <div id="ficha" class="panel">
+    <div class="numero" id="f-num"></div>
+    <div class="simbolo" id="f-sim"></div>
+    <div class="nombre" id="f-nombre"></div>
+    <div class="dato">Masa atómica: <span id="f-masa"></span></div>
+    <div class="dato">Categoría: <span id="f-cat"></span></div>
+    <div class="aviso" id="f-mesa"></div>
+    <button id="otra">Escanear otra</button>
+  </div>
+
+  <section class="panel">
+    <h2>Mesa (<span id="cuenta">0</span>)</h2>
+    <div class="chips" id="chips"></div>
+    <div class="vacio" id="vacio">Escanea cartas para ponerlas en la mesa. Toca una para quitarla.</div>
+    <div class="fila">
+      <button id="combinar" disabled>Combinar</button>
+      <button id="limpiar" class="secundario" disabled>Limpiar</button>
+    </div>
+  </section>
+
+  <section id="resultado" class="panel">
+    <div class="numero" id="r-elementos"></div>
+    <div class="formula" id="r-formula"></div>
+    <div class="nombre" id="r-nombre"></div>
+    <div class="ecuacion" id="r-ecuacion"></div>
+    <div class="dato" id="r-info"></div>
+    <ul class="tambien" id="r-tambien"></ul>
+  </section>
+
+  <div class="nota">Las combinaciones salen de una tabla de compuestos conocidos. Es solo informativo.</div>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="elementos.js"></script>
+<script src="elementos.js?v=2"></script>
+<script src="reacciones.js?v=2"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
-  const estado = document.getElementById('estado');
-  const ficha = document.getElementById('ficha');
+  const CLAVE_MESA = 'quimica.mesa';
+  const $ = id => document.getElementById(id);
+  const estado = $('estado');
+  const ficha = $('ficha');
+  const resultado = $('resultado');
   let escaner = null;
   let leyendo = true;
+  let mesa = cargarMesa();
 
-  function mostrarFicha(el) {
-    document.getElementById('f-num').textContent = 'Número atómico ' + el.n;
-    document.getElementById('f-sim').textContent = el.s;
-    document.getElementById('f-nombre').textContent = el.nombre;
-    document.getElementById('f-masa').textContent = el.masa;
-    document.getElementById('f-cat').textContent = el.categoria;
+  // --- Mesa (se guarda en el navegador para no perderla al recargar) ---
+  function cargarMesa() {
+    try {
+      const guardada = JSON.parse(localStorage.getItem(CLAVE_MESA) || '[]');
+      return Array.isArray(guardada) ? guardada.filter(s => porSimbolo[s]) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function guardarMesa() {
+    try { localStorage.setItem(CLAVE_MESA, JSON.stringify(mesa)); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  function claveDe(simbolos) {
+    return [...simbolos].sort().join('+');
+  }
+
+  function pintarMesa() {
+    const chips = $('chips');
+    chips.replaceChildren();
+    mesa.forEach(s => {
+      const chip = document.createElement('button');
+      chip.className = 'chip';
+      const b = document.createElement('b');
+      b.textContent = s;
+      chip.append(b, ' ' + porSimbolo[s].nombre + ' ✕');
+      chip.addEventListener('click', () => quitarDeMesa(s));
+      chips.appendChild(chip);
+    });
+    $('cuenta').textContent = mesa.length;
+    $('vacio').style.display = mesa.length ? 'none' : 'block';
+    $('combinar').disabled = mesa.length < 2;
+    $('limpiar').disabled = mesa.length === 0;
+    // Brilla cuando lo que hay en la mesa forma un compuesto conocido
+    $('combinar').classList.toggle('listo', mesa.length >= 2 && !!REACCIONES[claveDe(mesa)]);
+    resultado.style.display = 'none';
+  }
+
+  function agregarAMesa(s) {
+    if (mesa.includes(s)) return false;
+    mesa.push(s);
+    guardarMesa();
+    pintarMesa();
+    return true;
+  }
+
+  function quitarDeMesa(s) {
+    mesa = mesa.filter(x => x !== s);
+    guardarMesa();
+    pintarMesa();
+  }
+
+  // --- Combinar ---
+  function combinar() {
+    const r = REACCIONES[claveDe(mesa)];
+    $('r-elementos').textContent = mesa.join(' + ');
+    const tambien = $('r-tambien');
+    tambien.replaceChildren();
+
+    if (r) {
+      $('r-formula').textContent = r.formula;
+      $('r-nombre').textContent = r.nombre + (r.comun ? ' (' + r.comun + ')' : '');
+      $('r-ecuacion').textContent = r.ecuacion || '';
+      $('r-ecuacion').style.display = r.ecuacion ? 'block' : 'none';
+      $('r-info').textContent = r.info;
+      (r.tambien || []).forEach(t => {
+        const li = document.createElement('li');
+        li.textContent = 'También: ' + t;
+        tambien.appendChild(li);
+      });
+    } else {
+      $('r-formula').textContent = '?';
+      $('r-nombre').textContent = 'Sin combinación conocida';
+      $('r-ecuacion').style.display = 'none';
+      $('r-info').textContent = 'No tengo registrada una combinación de ' + mesa.join(' + ') + '. Prueba quitando o agregando cartas.';
+    }
+    resultado.style.display = 'block';
+    resultado.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // --- Escáner ---
+  function mostrarFicha(el, nuevo) {
+    $('f-num').textContent = 'Número atómico ' + el.n;
+    $('f-sim').textContent = el.s;
+    $('f-nombre').textContent = el.nombre;
+    $('f-masa').textContent = el.masa;
+    $('f-cat').textContent = el.categoria;
+    $('f-mesa').textContent = nuevo ? '✓ Agregado a la mesa' : 'Ya estaba en la mesa';
     ficha.style.display = 'block';
     estado.textContent = '';
   }
@@ -59,15 +190,25 @@
     }
     leyendo = false;
     escaner.pause(true);
-    mostrarFicha(el);
+    mostrarFicha(el, agregarAMesa(el.s));
   }
 
-  document.getElementById('otra').addEventListener('click', () => {
+  $('otra').addEventListener('click', () => {
     ficha.style.display = 'none';
     estado.textContent = 'Apunta la cámara al QR de la carta';
     leyendo = true;
     escaner.resume();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+
+  $('combinar').addEventListener('click', combinar);
+  $('limpiar').addEventListener('click', () => {
+    mesa = [];
+    guardarMesa();
+    pintarMesa();
+  });
+
+  pintarMesa();
 
   escaner = new Html5Qrcode('lector');
   escaner.start(
