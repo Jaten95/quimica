@@ -25,7 +25,6 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 - La receta sale de la fórmula y siempre es exacta: 2 H + O = H₂O, 2 H + 2 O = H₂O₂, C + O = CO, C + 2 O = CO₂.
 - La carta nueva combina con cualquier parte de la mesa (átomos o compuestos ya formados); gana la combinación que usa más cartas. Ejemplo: FeO + FeO + O = Fe₂O₃.
 - La ecuación que se muestra es la formación a partir de los elementos, balanceada automáticamente (los diatómicos H₂, N₂, O₂, F₂, Cl₂, Br₂, I₂ se escriben como moléculas).
-- Si no se forma nada, la app sugiere qué carta falta ("+1 H → H₂O").
 
 ## Probar en local
 

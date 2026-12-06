@@ -186,12 +186,12 @@
   </aside>
 </div>
 
-<script src="elementos.js?v=11"></script>
-<script src="reacciones.js?v=11"></script>
-<script src="escena.js?v=11"></script>
-<script src="apariencia.js?v=11"></script>
-<script src="vista.js?v=11"></script>
-<script src="lector.js?v=11"></script>
+<script src="elementos.js?v=12"></script>
+<script src="reacciones.js?v=12"></script>
+<script src="escena.js?v=12"></script>
+<script src="apariencia.js?v=12"></script>
+<script src="vista.js?v=12"></script>
+<script src="lector.js?v=12"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -338,35 +338,20 @@
     $('limpiar').disabled = cartas.length === 0;
   }
 
-  // Pistas con cualquier parte de la mesa: "Prueba: +1 Na → NaClO, o +1 Cl → Cl₂"
-  function pistasMesa() {
-    const base = grupos.slice(-8);
-    const mejores = new Map();
-    for (let m = 1; m < (1 << base.length); m++) {
-      const cartas = base.filter((_, b) => m & (1 << b)).flat();
-      pistas(conteoDe(cartas), 6).forEach(p => {
-        const previa = mejores.get(p.c.formula);
-        if (!previa || p.n < previa.n || (p.n === previa.n && cartas.length > previa.usadas)) {
-          mejores.set(p.c.formula, { ...p, usadas: cartas.length });
-        }
-      });
-    }
-    return [...mejores.values()]
-      .sort((a, b) => a.n - b.n || b.usadas - a.usadas || b.mismos - a.mismos || a.c.cartas - b.c.cartas)
-      .slice(0, 2);
-  }
+  // "Oxígeno" → "oxígeno", pero "YBCO" se queda igual
+  const minuscula = t => (/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 
-  function actualizarEstado(formado) {
-    const lista = pistasMesa();
-    const sugerencia = lista.length
-      ? 'Prueba: ' + lista.map(p => Object.entries(p.faltan).map(([s, k]) => '+' + k + ' ' + s).join(' ') + ' → ' + p.c.formula).join(', o ')
-      : '';
-    if (!grupos.length) {
-      estado.textContent = 'Apunta la cámara a una carta';
-    } else if (formado) {
-      estado.textContent = '¡Se formó ' + formado.formula + '! ' + (sugerencia || 'Escanea otra carta para seguir combinando.');
+  // Barra de abajo: solo lo que se escaneó o lo que se formó
+  function actualizarEstado(formado, escaneado) {
+    if (formado) {
+      estado.textContent = 'Se formó ' + formado.formula + ', ' + minuscula(formado.nombre) + '.';
+    } else if (escaneado) {
+      estado.textContent = 'Escaneaste ' + minuscula(escaneado.nombre) + ' (' + escaneado.s + ').';
+    } else if (grupos.length) {
+      const nombres = grupos.map(g => (g.length > 1 ? buscarCompuesto(conteoDe(g)).formula : simboloDe(g[0])));
+      estado.textContent = 'En la mesa: ' + (nombres.length > 1 ? nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1] : nombres[0]) + '.';
     } else {
-      estado.textContent = sugerencia || 'No combina con lo que hay en la mesa. Escanea otra carta o quita una.';
+      estado.textContent = 'Apunta la cámara a una carta';
     }
   }
 
@@ -706,7 +691,7 @@
 
     const combo = mejorCombinacion(grupos);
     if (!combo) {
-      actualizarEstado(null);
+      actualizarEstado(null, el);
       return;
     }
     ocupado = true;
