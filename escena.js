@@ -192,25 +192,33 @@ class Escena {
     this.seleccion = null;
   }
 
-  // Índice de la figura que está en el punto (x, y) del lienzo, o -1
+  // Qué hay en el punto (x, y) del lienzo: { indice, atomo } o null.
+  // atomo es el índice del átomo tocado dentro de un compuesto, o -1 si es la figura completa.
   entidadEn(x, y) {
     for (let i = this.entidades.length - 1; i >= 0; i--) {
       const e = this.entidades[i];
-      if (e.x !== undefined && Math.hypot(x - e.x, y - e.y) <= e.tam * 1.15) return i;
+      if (e.x === undefined) continue;
+      if (e.tipo === 'compuesto' && e.puntos) {
+        const k = e.puntos.findIndex(p => Math.hypot(x - p.x, y - p.y) <= Math.max(p.r * 1.25, 16));
+        if (k >= 0) return { indice: i, atomo: k };
+      }
+      if (Math.hypot(x - e.x, y - e.y) <= e.tam * 1.15) return { indice: i, atomo: -1 };
     }
-    return -1;
+    return null;
   }
 
-  // Anillo punteado que gira alrededor de la figura seleccionada
-  dibujarSeleccion(e, t) {
+  // Anillo punteado que gira alrededor de lo seleccionado (la figura o uno de sus átomos)
+  dibujarSeleccion(e, t, atomo) {
     const c = this.ctx;
+    const p = atomo >= 0 && e.puntos ? e.puntos[atomo] : null;
     c.save();
     c.strokeStyle = '#ffd166';
     c.lineWidth = 2.5;
     c.setLineDash([8, 6]);
     c.lineDashOffset = -t / 40;
     c.beginPath();
-    c.arc(e.x, e.y, e.tam * 1.12, 0, Math.PI * 2);
+    if (p) c.arc(p.x, p.y, p.r * 1.45 + 4, 0, Math.PI * 2);
+    else c.arc(e.x, e.y, e.tam * 1.12, 0, Math.PI * 2);
     c.stroke();
     c.restore();
   }
@@ -290,10 +298,11 @@ class Escena {
         e.y += (p.y - e.y) * suave;
         e.tam += (p.tam - e.tam) * suave;
       }
-      e.giro += dt * 1.5;
+      const elegida = this.seleccion && this.seleccion.ent === e;
+      if (!elegida) e.giro += dt * 1.5; // la figura seleccionada se queda quieta para poder tocar sus átomos
       const escala = easeOutBack(clamp01((t - e.nacio) / 600));
       this.dibujarEntidad(e, e.x, e.y, e.tam, escala);
-      if (e === this.seleccion) this.dibujarSeleccion(e, t);
+      if (elegida) this.dibujarSeleccion(e, t, this.seleccion.atomo);
     });
     if (this.fusion) this.dibujarFusion(t, dt);
     this.dibujarParticulas(dt);
@@ -357,6 +366,8 @@ class Escena {
       px: x + (p.x * cos - p.y * sin) * R,
       py: y + (p.x * sin + p.y * cos) * R
     }));
+    // Posición de cada átomo en pantalla, para poder tocarlos
+    ent.puntos = pts.map(p => ({ x: p.px, y: p.py, r: p.r * R }));
 
     halo(c, x, y, R * 1.3);
 
