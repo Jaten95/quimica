@@ -42,11 +42,13 @@
   }
   .accion:disabled { opacity: 0.4; cursor: default; }
   .marca { position: absolute; top: 14px; left: 18px; z-index: 6; margin: 0; font-family: var(--tabla); font-weight: 600; font-size: 22px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
-  #estado {
-    position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; margin: 0;
-    padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--llama);
+  .abajo { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
+  #estado, #aviso {
+    margin: 0; padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--llama);
     background: rgba(12, 20, 28, 0.78); backdrop-filter: blur(6px); font-size: 15px;
   }
+  #aviso { border-left-color: var(--reactivo); background: rgba(38, 30, 10, 0.86); }
+  #aviso.listo { border-left-color: #8fd694; background: rgba(14, 38, 22, 0.86); }
 
   /* ---------- Panel ---------- */
   #panel { padding: 22px 22px 30px; }
@@ -139,7 +141,10 @@
       <button id="cambiar" class="accion" type="button">Cambiar cámara</button>
       <button id="limpiar" class="accion" type="button" disabled>Limpiar mesa</button>
     </div>
-    <p id="estado" role="status">Apunta la cámara a una carta</p>
+    <div class="abajo">
+      <p id="aviso" role="status" hidden></p>
+      <p id="estado" role="status">Apunta la cámara a una carta</p>
+    </div>
   </main>
 
   <aside id="panel">
@@ -169,12 +174,12 @@
   </aside>
 </div>
 
-<script src="elementos.js?v=8"></script>
-<script src="reacciones.js?v=8"></script>
-<script src="escena.js?v=8"></script>
-<script src="apariencia.js?v=8"></script>
-<script src="vista.js?v=8"></script>
-<script src="lector.js?v=8"></script>
+<script src="elementos.js?v=9"></script>
+<script src="reacciones.js?v=9"></script>
+<script src="escena.js?v=9"></script>
+<script src="apariencia.js?v=9"></script>
+<script src="vista.js?v=9"></script>
+<script src="lector.js?v=9"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -192,6 +197,8 @@
   const ultimaVista = new Map(); // carta física → última vez que se leyó su QR
   const retiradas = new Set();   // cartas quitadas de la mesa: se ignoran hasta que salgan de la cámara
   let graciaHasta = 0;           // al abrir la cámara o volver a la pestaña, solo se registra lo que ya está en vista
+  const agregadaEn = new Map();  // carta física → cuándo se sumó por última vez
+  let finAnimacion = 0;          // cuándo terminó la última fusión
 
   // Colores de las casillas, como en las tablas periódicas impresas
   const COLOR_CASILLA = {
@@ -506,10 +513,68 @@
 
   function quitarCarta(id) {
     if (ocupado) return;
+    ocultarAviso();
     retirar([id]);
     grupos = grupos.flatMap(g => (g.includes(id) ? normalizarGrupo(g.filter(x => x !== id)) : [g]));
     guardarMesa();
     reconstruir();
+  }
+
+  // --- Aviso cuando la misma carta se lee y todavía no puede contar otra vez ---
+  const aviso = $('aviso');
+  let avisoCarta = null;    // { fisica, nombre, tipo: 'mesa' | 'retirada', listoDesde }
+  let avisoIntervalo = null;
+
+  function nombreCarta(carta) {
+    return 'la carta de ' + porSimbolo[carta.s].nombre + (carta.copia > 1 ? ' #' + carta.copia : '');
+  }
+
+  // tipo 'mesa': la carta ya está en la mesa. 'retirada': se quitó de la mesa y sigue en cámara.
+  // hueco: tiempo desde la lectura anterior de esa carta.
+  function avisarRepetida(carta, tipo, hueco) {
+    const ahora = performance.now();
+    if (avisoCarta && avisoCarta.fisica === carta.fisica) {
+      avisoCarta.listoDesde = 0;
+      pintarAviso();
+      return;
+    }
+    // Justo después de sumarla es normal que siga en cámara: se avisa si la sacó y la volvió
+    // a mostrar muy rápido, o si la sigue mostrando un buen rato.
+    const recienSumada = ahora - (agregadaEn.get(carta.fisica) || 0) < 5000 || ahora - finAnimacion < 3000;
+    if (tipo === 'mesa' && recienSumada && hueco < 700) return;
+    avisoCarta = { fisica: carta.fisica, nombre: nombreCarta(carta), tipo, listoDesde: 0 };
+    pintarAviso();
+    aviso.hidden = false;
+    if (!avisoIntervalo) avisoIntervalo = setInterval(pintarAviso, 200);
+  }
+
+  function ocultarAviso() {
+    aviso.hidden = true;
+    avisoCarta = null;
+    clearInterval(avisoIntervalo);
+    avisoIntervalo = null;
+  }
+
+  function pintarAviso() {
+    if (!avisoCarta) return;
+    const ahora = performance.now();
+    const fuera = ahora - (ultimaVista.get(avisoCarta.fisica) || 0); // tiempo sin ver la carta
+    const nombre = avisoCarta.nombre;
+    if (fuera >= AUSENCIA_MS) {
+      if (!avisoCarta.listoDesde) avisoCarta.listoDesde = ahora;
+      if (ahora - avisoCarta.listoDesde > 4000) { ocultarAviso(); return; }
+      aviso.textContent = 'Listo: ya puedes mostrar ' + nombre + ' otra vez.';
+      aviso.classList.add('listo');
+    } else if (fuera > 600) {
+      aviso.textContent = 'Espera ' + Math.ceil((AUSENCIA_MS - fuera) / 1000) + ' s antes de volver a mostrar ' + nombre + '.';
+      aviso.classList.remove('listo');
+    } else {
+      const inicio = avisoCarta.tipo === 'retirada'
+        ? 'Quitaste ' + nombre + ' de la mesa. Para ponerla de nuevo, '
+        : capitalizar(nombre) + ' ya está en la mesa. Para sumarla otra vez, ';
+      aviso.textContent = inicio + 'sácala de la cámara unos segundos y vuelve a mostrarla.';
+      aviso.classList.remove('listo');
+    }
   }
 
   // --- Escaneo (la cámara no se pausa: cada carta nueva entra a la escena) ---
@@ -528,7 +593,7 @@
 
     if (ocupado || ahora < graciaHasta) return;
     if (retiradas.has(carta.fisica)) {
-      if (!volvio) return;
+      if (!volvio) { avisarRepetida(carta, 'retirada', ahora - antes); return; }
       retiradas.delete(carta.fisica);
     }
 
@@ -537,7 +602,7 @@
     const enMesa = cartas.some(id => leerCarta(id, true).fisica === carta.fisica);
     let id = carta.fisica;
     if (enMesa) {
-      if (!volvio) return; // la misma carta sigue frente a la cámara
+      if (!volvio) { avisarRepetida(carta, 'mesa', ahora - antes); return; } // la misma carta sigue frente a la cámara
       let vez = 2;
       while (cartas.includes(carta.fisica + '~' + vez)) vez++;
       id = carta.fisica + '~' + vez;
@@ -545,6 +610,8 @@
 
     const el = porSimbolo[carta.s];
     grupos.push([id]);
+    agregadaEn.set(carta.fisica, ahora);
+    if (avisoCarta && avisoCarta.fisica === carta.fisica) ocultarAviso();
     guardarMesa();
     pintarChips();
     mostrarElemento(el);
@@ -565,12 +632,14 @@
         actualizarEstado(combo.r);
         try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
         ocupado = false;
+        finAnimacion = performance.now();
       });
     }, 700);
   }
 
   $('limpiar').addEventListener('click', () => {
     if (ocupado) return;
+    ocultarAviso();
     retirar(cartasDe(grupos));
     grupos = [];
     guardarMesa();
