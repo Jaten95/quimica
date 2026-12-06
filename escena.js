@@ -2,7 +2,7 @@
 // - Átomo: modelo de Bohr (núcleo + electrones girando en sus capas).
 // - Compuesto: racimo de átomos enlazados que gira despacio, con su fórmula.
 // - Fusión: los átomos giran en espiral al centro, destello, chispas y aparece el compuesto.
-// Necesita que elementos.js esté cargado antes.
+// Necesita que elementos.js y reacciones.js (atomosDe) estén cargados antes.
 
 const DATOS_ELEMENTO = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
 
@@ -51,41 +51,6 @@ function capasDe(z) {
     resto -= e;
   }
   return Array.from(capas, c => c || 0);
-}
-
-// --- Fórmula → { símbolo: cantidad }. Entiende subíndices y paréntesis: Ca(OH)₂, CO(NH₂)₂ ---
-const SUBINDICES = '₀₁₂₃₄₅₆₇₈₉';
-
-function atomosDe(formula) {
-  let i = 0;
-  const numero = () => {
-    let n = '';
-    while (i < formula.length && SUBINDICES.includes(formula[i])) n += SUBINDICES.indexOf(formula[i++]);
-    return n ? parseInt(n, 10) : 1;
-  };
-  const grupo = () => {
-    const cuenta = {};
-    const sumar = (s, k) => { cuenta[s] = (cuenta[s] || 0) + k; };
-    while (i < formula.length && formula[i] !== ')') {
-      const ch = formula[i];
-      if (ch === '(') {
-        i++;
-        const interno = grupo();
-        i++; // cierra ')'
-        const m = numero();
-        for (const s in interno) sumar(s, interno[s] * m);
-      } else if (ch >= 'A' && ch <= 'Z') {
-        let s = ch;
-        i++;
-        if (i < formula.length && formula[i] >= 'a' && formula[i] <= 'z') s += formula[i++];
-        sumar(s, numero());
-      } else {
-        i++;
-      }
-    }
-    return cuenta;
-  };
-  return grupo();
 }
 
 // --- Racimo de átomos para dibujar un compuesto (coordenadas normalizadas a radio ~0.9) ---
@@ -249,14 +214,23 @@ class Escena {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  // Hasta 4 por fila; con más cartas se acomodan en varias filas
   posiciones(lista = this.entidades) {
     const n = Math.max(lista.length, 1);
-    const tam = Math.min(0.45 * this.w / n, 0.3 * this.h);
-    return lista.map((e, i) => ({
-      x: this.w * (2 * i + 1) / (2 * n),
-      y: this.h * 0.45,
-      tam: e.tipo === 'compuesto' ? tam * 0.85 : tam
-    }));
+    const cols = Math.min(n, 4);
+    const filas = Math.ceil(n / cols);
+    const altoFila = this.h * 0.9 / filas;
+    const tam = Math.min(0.45 * this.w / cols, 0.33 * altoFila);
+    return lista.map((e, i) => {
+      const fila = Math.floor(i / cols);
+      const enFila = Math.min(cols, n - fila * cols);
+      const col = i - fila * cols;
+      return {
+        x: this.w * (2 * col + 1) / (2 * enFila),
+        y: this.h * 0.05 + altoFila * (fila + 0.45),
+        tam: e.tipo === 'compuesto' ? tam * 0.85 : tam
+      };
+    });
   }
 
   cuadro(t) {
@@ -365,8 +339,9 @@ class Escena {
     const f = this.fusion;
     const c = this.ctx;
     const e = t - f.inicio;
-    const cx = this.w / 2;
-    const cy = this.h * 0.45;
+    const centro = this.posiciones([{ tipo: 'compuesto' }])[0];
+    const cx = centro.x;
+    const cy = centro.y;
 
     // 1) Los átomos giran en espiral hacia el centro y se encogen
     const p = clamp01(e / 900);

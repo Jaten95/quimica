@@ -6,11 +6,12 @@
 <style>
   @page { size: A4; margin: 10mm; }
   body { font-family: system-ui, sans-serif; margin: 0; color: #000; }
-  .controles { padding: 12px; }
-  .controles button { padding: 10px 16px; font-size: 15px; }
+  .controles { padding: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .controles button, .controles select { padding: 10px 14px; font-size: 15px; }
   .hoja { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
   .tarjeta { position: relative; height: 60mm; box-sizing: border-box; padding: 4mm; border: 1px solid #444; border-radius: 3mm; break-inside: avoid; }
   .tarjeta .n { font-size: 10pt; }
+  .tarjeta .copia { position: absolute; top: 4mm; right: 4mm; font-size: 10pt; color: #555; }
   .tarjeta .sim { font-size: 34pt; font-weight: 700; line-height: 1; }
   .tarjeta .nombre { font-size: 13pt; font-weight: 600; margin-top: 2mm; }
   .tarjeta .masa { font-size: 9pt; color: #333; margin-top: 1mm; }
@@ -20,43 +21,83 @@
 </head>
 <body>
 <div class="controles">
+  <select id="modo">
+    <option value="mazo">Mazo para combinar (con copias)</option>
+    <option value="tabla">Tabla completa (1 de cada)</option>
+  </select>
+  <span id="total"></span>
   <button onclick="window.print()">Imprimir</button>
 </div>
 <div class="hoja" id="hoja"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="elementos.js"></script>
+<script src="elementos.js?v=4"></script>
+<script src="reacciones.js?v=4"></script>
 <script>
-  const hoja = document.getElementById('hoja');
-  ELEMENTOS.forEach(e => {
-    const t = document.createElement('div');
-    t.className = 'tarjeta';
+  // Mazo para combinar: solo los elementos que aparecen en algún compuesto,
+  // con tantas copias como pida la receta que más necesita de ese elemento.
+  function mazoParaCombinar() {
+    const copias = {};
+    COMPUESTOS.forEach(c => {
+      for (const s in c.receta) {
+        const k = c.exacta ? c.receta[s] : 1;
+        copias[s] = Math.max(copias[s] || 0, k);
+      }
+    });
+    return ELEMENTOS.filter(e => copias[e.s])
+      .flatMap(e => Array.from({ length: copias[e.s] }, (_, i) => ({ el: e, copia: i + 1, de: copias[e.s] })));
+  }
 
-    const n = document.createElement('div');
-    n.className = 'n';
-    n.textContent = e.n;
+  function tablaCompleta() {
+    return ELEMENTOS.map(e => ({ el: e, copia: 1, de: 1 }));
+  }
 
-    const sim = document.createElement('div');
-    sim.className = 'sim';
-    sim.textContent = e.s;
+  function pintar() {
+    const cartas = document.getElementById('modo').value === 'mazo' ? mazoParaCombinar() : tablaCompleta();
+    document.getElementById('total').textContent = cartas.length + ' cartas';
+    const hoja = document.getElementById('hoja');
+    hoja.replaceChildren();
 
-    const nombre = document.createElement('div');
-    nombre.className = 'nombre';
-    nombre.textContent = e.nombre;
+    cartas.forEach(({ el: e, copia, de }) => {
+      const t = document.createElement('div');
+      t.className = 'tarjeta';
 
-    const masa = document.createElement('div');
-    masa.className = 'masa';
-    masa.textContent = e.masa + ' · ' + e.categoria;
+      const n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = e.n;
 
-    const qr = document.createElement('div');
-    qr.className = 'qr';
+      const sim = document.createElement('div');
+      sim.className = 'sim';
+      sim.textContent = e.s;
 
-    t.append(n, sim, nombre, masa, qr);
-    hoja.appendChild(t);
+      const nombre = document.createElement('div');
+      nombre.className = 'nombre';
+      nombre.textContent = e.nombre;
 
-    // El QR contiene solo el símbolo; la app busca la ficha en elementos.js
-    new QRCode(qr, { text: e.s, width: 80, height: 80, correctLevel: QRCode.CorrectLevel.M });
-  });
+      const masa = document.createElement('div');
+      masa.className = 'masa';
+      masa.textContent = e.masa + ' · ' + e.categoria;
+
+      const qr = document.createElement('div');
+      qr.className = 'qr';
+
+      t.append(n, sim, nombre, masa, qr);
+      if (de > 1) {
+        const c = document.createElement('div');
+        c.className = 'copia';
+        c.textContent = '#' + copia;
+        t.appendChild(c);
+      }
+      hoja.appendChild(t);
+
+      // QR: copia 1 → "H"; copias siguientes → "H-2", "H-3"...
+      const texto = copia === 1 ? e.s : e.s + '-' + copia;
+      new QRCode(qr, { text: texto, width: 80, height: 80, correctLevel: QRCode.CorrectLevel.M });
+    });
+  }
+
+  document.getElementById('modo').addEventListener('change', pintar);
+  pintar();
 </script>
 </body>
 </html>

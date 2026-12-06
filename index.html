@@ -69,9 +69,9 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="elementos.js?v=3"></script>
-<script src="reacciones.js?v=3"></script>
-<script src="escena.js?v=3"></script>
+<script src="elementos.js?v=4"></script>
+<script src="reacciones.js?v=4"></script>
+<script src="escena.js?v=4"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -80,14 +80,32 @@
   const ficha = $('ficha');
   const resultado = $('resultado');
   const escena = new Escena($('capa'));
-  let mesa = cargarMesa();
-  let ocupado = false; // true mientras corre la animación de fusión
+  let mesa = cargarMesa(); // cartas en la mesa: "H", "H-2", "O"...
+  let ocupado = false;     // true mientras corre la animación de fusión
+
+  // --- Cartas: el QR trae el símbolo y, si es copia, su número ("H", "H-2", "H-3") ---
+  function leerCarta(texto) {
+    const m = /^([A-Z][a-z]?)(?:-(\d{1,2}))?$/.exec(String(texto).trim());
+    if (!m || !porSimbolo[m[1]]) return null;
+    const copia = m[2] ? parseInt(m[2], 10) : 1;
+    return { id: copia === 1 ? m[1] : m[1] + '-' + copia, s: m[1], copia };
+  }
+
+  const simboloDe = id => id.split('-')[0];
+
+  function conteoDe(ids) {
+    const c = {};
+    ids.forEach(id => { const s = simboloDe(id); c[s] = (c[s] || 0) + 1; });
+    return c;
+  }
 
   // --- Mesa (se guarda en el navegador para no perderla al recargar) ---
   function cargarMesa() {
     try {
       const guardada = JSON.parse(localStorage.getItem(CLAVE_MESA) || '[]');
-      return Array.isArray(guardada) ? guardada.filter(s => porSimbolo[s]) : [];
+      if (!Array.isArray(guardada)) return [];
+      const ids = guardada.map(leerCarta).filter(Boolean).map(c => c.id);
+      return [...new Set(ids)];
     } catch (e) {
       return [];
     }
@@ -97,24 +115,17 @@
     try { localStorage.setItem(CLAVE_MESA, JSON.stringify(mesa)); } catch (e) { /* sin almacenamiento */ }
   }
 
-  function claveDe(simbolos) {
-    return [...simbolos].sort().join('+');
-  }
-
-  function reaccionDe(simbolos) {
-    return simbolos.length >= 2 ? REACCIONES[claveDe(simbolos)] || null : null;
-  }
-
   function pintarChips() {
     const chips = $('chips');
     chips.replaceChildren();
-    mesa.forEach(s => {
+    mesa.forEach(id => {
+      const carta = leerCarta(id);
       const chip = document.createElement('button');
       chip.className = 'chip';
       const b = document.createElement('b');
-      b.textContent = s;
-      chip.append(b, ' ' + porSimbolo[s].nombre + ' ✕');
-      chip.addEventListener('click', () => quitarDeMesa(s));
+      b.textContent = carta.s;
+      chip.append(b, ' ' + porSimbolo[carta.s].nombre + (carta.copia > 1 ? ' #' + carta.copia : '') + ' ✕');
+      chip.addEventListener('click', () => quitarDeMesa(id));
       chips.appendChild(chip);
     });
     $('cuenta').textContent = mesa.length;
@@ -122,17 +133,40 @@
     $('limpiar').disabled = mesa.length === 0;
   }
 
+  // "Prueba: +1 H → H₂O · +1 Na → NaOH"
+  function textoPistas(conteo) {
+    const lista = pistas(conteo);
+    if (!lista.length) return '';
+    return 'Prueba: ' + lista.map(p =>
+      Object.entries(p.faltan).map(([s, k]) => '+' + k + ' ' + s).join(' ') + ' → ' + p.c.formula
+    ).join(' · ');
+  }
+
+  function actualizarEstado(formado) {
+    const conteo = conteoDe(mesa);
+    const sugerencia = textoPistas(conteo);
+    if (!mesa.length) {
+      estado.textContent = 'Apunta la cámara a una carta';
+    } else if (formado) {
+      estado.textContent = '¡' + formado.formula + '! ' + (sugerencia || 'Escanea otra carta para seguir combinando.');
+    } else if (sugerencia) {
+      estado.textContent = sugerencia;
+    } else {
+      estado.textContent = 'Sin combinación conocida para ' + textoConteo(conteo) + '. Quita una carta.';
+    }
+  }
+
   // Redibuja la escena sin animación de fusión (al cargar o al quitar cartas)
   function reconstruir() {
-    const r = reaccionDe(mesa);
+    const r = buscarCompuesto(conteoDe(mesa));
     if (r) {
       const c = escena.compuesto(r);
       c.nacio = 0;
       escena.fijar([c]);
       mostrarResultado(r);
     } else {
-      escena.fijar(mesa.map(s => {
-        const a = escena.atomo(porSimbolo[s]);
+      escena.fijar(mesa.map(id => {
+        const a = escena.atomo(porSimbolo[simboloDe(id)]);
         a.nacio = 0;
         return a;
       }));
@@ -140,12 +174,12 @@
     }
     ficha.style.display = 'none';
     pintarChips();
-    estado.textContent = mesa.length ? 'Escanea otra carta para combinar' : 'Apunta la cámara a una carta';
+    actualizarEstado(r);
   }
 
-  function quitarDeMesa(s) {
+  function quitarDeMesa(id) {
     if (ocupado) return;
-    mesa = mesa.filter(x => x !== s);
+    mesa = mesa.filter(x => x !== id);
     guardarMesa();
     reconstruir();
   }
@@ -161,18 +195,23 @@
   }
 
   function mostrarResultado(r) {
-    $('r-elementos').textContent = mesa.join(' + ');
+    $('r-elementos').textContent = 'Cartas: ' + textoConteo(conteoDe(mesa));
     $('r-formula').textContent = r.formula;
     $('r-nombre').textContent = r.nombre + (r.comun ? ' (' + r.comun + ')' : '');
     $('r-ecuacion').textContent = r.ecuacion || '';
     $('r-ecuacion').style.display = r.ecuacion ? 'block' : 'none';
     $('r-info').textContent = r.info;
-    const tambien = $('r-tambien');
-    tambien.replaceChildren();
+    const lista = $('r-tambien');
+    lista.replaceChildren();
+    otrasCantidades(r).forEach(o => {
+      const li = document.createElement('li');
+      li.textContent = 'Con ' + textoConteo(o.receta) + ': ' + o.formula + ' · ' + o.nombre;
+      lista.appendChild(li);
+    });
     (r.tambien || []).forEach(t => {
       const li = document.createElement('li');
       li.textContent = 'También: ' + t;
-      tambien.appendChild(li);
+      lista.appendChild(li);
     });
     resultado.style.display = 'block';
   }
@@ -180,22 +219,22 @@
   // --- Escaneo (la cámara no se pausa: cada carta nueva entra a la escena) ---
   function onLectura(texto) {
     if (ocupado) return;
-    const s = texto.trim();
-    const el = porSimbolo[s];
-    if (!el) {
+    const carta = leerCarta(texto);
+    if (!carta) {
       estado.textContent = 'QR no reconocido: "' + texto + '"';
       return;
     }
-    if (mesa.includes(s)) return; // la carta sigue frente a la cámara
+    if (mesa.includes(carta.id)) return; // esa misma carta sigue frente a la cámara
 
-    mesa.push(s);
+    const el = porSimbolo[carta.s];
+    mesa.push(carta.id);
     guardarMesa();
     pintarChips();
     mostrarFicha(el);
     resultado.style.display = 'none';
     escena.agregar(escena.atomo(el));
 
-    const r = reaccionDe(mesa);
+    const r = buscarCompuesto(conteoDe(mesa));
     if (r) {
       ocupado = true;
       estado.textContent = '¡Reaccionan!';
@@ -203,15 +242,13 @@
         escena.fusionar(r).then(() => {
           ficha.style.display = 'none';
           mostrarResultado(r);
-          estado.textContent = 'Escanea otra carta para seguir combinando';
+          actualizarEstado(r);
           try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
           ocupado = false;
         });
       }, 700);
-    } else if (mesa.length >= 2) {
-      estado.textContent = 'Sin combinación conocida para ' + mesa.join(' + ') + '. Escanea otra o quita una carta.';
     } else {
-      estado.textContent = 'Ahora escanea otra carta para combinar';
+      actualizarEstado(null);
     }
   }
 
