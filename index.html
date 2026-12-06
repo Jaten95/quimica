@@ -49,6 +49,14 @@
   }
   #aviso { border-left-color: var(--reactivo); background: rgba(38, 30, 10, 0.86); }
   #aviso.listo { border-left-color: #8fd694; background: rgba(14, 38, 22, 0.86); }
+  #previa {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--vidrio);
+    background: rgba(12, 20, 28, 0.86); backdrop-filter: blur(6px);
+  }
+  #previa[hidden] { display: none; }
+  #previa p { margin: 0; font-size: 15px; }
+  #previa .accion { flex: none; }
 
   /* ---------- Panel ---------- */
   #panel { padding: 22px 22px 30px; }
@@ -142,6 +150,10 @@
       <button id="limpiar" class="accion" type="button" disabled>Limpiar mesa</button>
     </div>
     <div class="abajo">
+      <div id="previa" hidden>
+        <p id="previa-texto" role="status"></p>
+        <button id="volver" class="accion" type="button">Volver a la mesa</button>
+      </div>
       <p id="aviso" role="status" hidden></p>
       <p id="estado" role="status">Apunta la cámara a una carta</p>
     </div>
@@ -174,18 +186,23 @@
   </aside>
 </div>
 
-<script src="elementos.js?v=9"></script>
-<script src="reacciones.js?v=9"></script>
-<script src="escena.js?v=9"></script>
-<script src="apariencia.js?v=9"></script>
-<script src="vista.js?v=9"></script>
-<script src="lector.js?v=9"></script>
+<script src="elementos.js?v=11"></script>
+<script src="reacciones.js?v=11"></script>
+<script src="escena.js?v=11"></script>
+<script src="apariencia.js?v=11"></script>
+<script src="vista.js?v=11"></script>
+<script src="lector.js?v=11"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
   const $ = id => document.getElementById(id);
   const estado = $('estado');
   const escena = new Escena($('capa'));
+  // Los dibujos de la cámara no se meten debajo de los avisos de abajo
+  const zonaAbajo = document.querySelector('.abajo');
+  const medirAbajo = () => { escena.margenAbajo = zonaAbajo.offsetHeight + 24; };
+  if (window.ResizeObserver) new ResizeObserver(medirAbajo).observe(zonaAbajo);
+  medirAbajo();
   const vista = new VistaReal($('vista'));
   // La mesa son grupos de cartas: un grupo de 1 carta es un átomo; de varias, un compuesto.
   // El orden de los grupos es el mismo que el de las figuras en la escena.
@@ -372,7 +389,7 @@
     const b = crear('button', 'enlace');
     b.type = 'button';
     b.append(crear('b', '', c.formula), crear('span', '', c.nombre));
-    b.addEventListener('click', () => mostrarCompuesto(c));
+    b.addEventListener('click', () => verCompuesto(c));
     return b;
   }
 
@@ -459,7 +476,7 @@
       relleno.style.width = p.porcentaje.toFixed(1) + '%';
       barra.append(relleno);
       fila.append(punto, crear('span', '', p.cantidad + ' × ' + el.nombre), crear('span', 'pct', numero(p.porcentaje, 1) + ' %'), barra);
-      fila.addEventListener('click', () => mostrarElemento(el));
+      fila.addEventListener('click', () => verElemento(el));
       lista.append(fila);
     });
     extra.append(lista);
@@ -490,16 +507,85 @@
   }
 
   // Redibuja la escena sin animación de fusión (al cargar o al quitar cartas)
-  function reconstruir() {
+  // La escena muestra lo que hay en la mesa
+  function pintarEscena() {
     escena.fijar(grupos.map(g => {
       const e = g.length === 1 ? escena.atomo(porSimbolo[simboloDe(g[0])]) : escena.compuesto(buscarCompuesto(conteoDe(g)));
       e.nacio = 0;
       return e;
     }));
+  }
+
+  function reconstruir() {
+    enVistaPrevia = false;
+    $('previa').hidden = true;
+    pintarEscena();
     mostrarUltimo();
     pintarChips();
     actualizarEstado(null);
   }
+
+  // --- Vista previa: lo que se elige en el panel también se ve sobre la cámara ---
+  let enVistaPrevia = false;
+
+  function entrarVistaPrevia(entidad, texto) {
+    if (ocupado) return; // no se interrumpe una fusión en curso
+    enVistaPrevia = true;
+    escena.fijar([entidad]);
+    $('previa-texto').textContent = texto;
+    $('previa').hidden = false;
+  }
+
+  function salirVistaPrevia() {
+    if (!enVistaPrevia) return;
+    enVistaPrevia = false;
+    $('previa').hidden = true;
+    pintarEscena();
+  }
+
+  // Cartas que faltan en la mesa para formar una receta
+  function faltanPara(receta) {
+    const conteo = conteoDe(cartasDe(grupos));
+    const faltan = {};
+    for (const s in receta) {
+      const d = receta[s] - (conteo[s] || 0);
+      if (d > 0) faltan[s] = d;
+    }
+    return faltan;
+  }
+
+  function verCompuesto(c) {
+    const enMesa = grupos.find(g => g.length > 1 && buscarCompuesto(conteoDe(g)) === c);
+    if (enMesa) {
+      salirVistaPrevia();
+      mostrarCompuesto(c, enMesa);
+      return;
+    }
+    mostrarCompuesto(c);
+    const faltan = Object.entries(faltanPara(c.receta));
+    entrarVistaPrevia(escena.compuesto(c), faltan.length
+      ? 'Vista previa de ' + c.formula + '. Para formarlo con tus cartas: ' + faltan.map(([s, k]) => '+' + k + ' ' + s).join(' ') + '.'
+      : 'Vista previa de ' + c.formula + '. Ya tienes esas cartas, pero están formando otros compuestos.');
+  }
+
+  function verElemento(el) {
+    const enMesa = grupos.some(g => g.length === 1 && simboloDe(g[0]) === el.s);
+    if (enMesa) {
+      salirVistaPrevia();
+      mostrarElemento(el);
+      return;
+    }
+    mostrarElemento(el);
+    const dentro = grupos.find(g => g.some(id => simboloDe(id) === el.s));
+    entrarVistaPrevia(escena.atomo(el), 'Vista previa de ' + el.nombre + '. ' + (dentro
+      ? 'En la mesa forma parte de ' + buscarCompuesto(conteoDe(dentro)).formula + '.'
+      : 'Escanea su carta para ponerlo en la mesa.'));
+  }
+
+  $('volver').addEventListener('click', () => {
+    salirVistaPrevia();
+    mostrarUltimo();
+  });
 
   // La carta quitada no vuelve a entrar mientras siga frente a la cámara
   function retirar(ids) {
@@ -609,6 +695,7 @@
     }
 
     const el = porSimbolo[carta.s];
+    salirVistaPrevia(); // al escanear, la escena vuelve a mostrar la mesa
     grupos.push([id]);
     agregadaEn.set(carta.fisica, ahora);
     if (avisoCarta && avisoCarta.fisica === carta.fisica) ocultarAviso();

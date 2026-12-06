@@ -231,7 +231,9 @@ class Escena {
     const n = Math.max(lista.length, 1);
     const cols = Math.min(n, 4);
     const filas = Math.ceil(n / cols);
-    const altoFila = this.h * 0.9 / filas;
+    // Se deja libre la franja de abajo que ocupan los avisos de la página (margenAbajo)
+    const alto = Math.max(160, this.h - (this.margenAbajo || 0));
+    const altoFila = alto * 0.9 / filas;
     const tam = Math.min(0.45 * this.w / cols, 0.33 * altoFila);
     return lista.map((e, i) => {
       const fila = Math.floor(i / cols);
@@ -239,7 +241,7 @@ class Escena {
       const col = i - fila * cols;
       return {
         x: this.w * (2 * col + 1) / (2 * enFila),
-        y: this.h * 0.05 + altoFila * (fila + 0.45),
+        y: alto * 0.05 + altoFila * (fila + 0.45),
         tam: e.tipo === 'compuesto' ? tam * 0.85 : tam
       };
     });
