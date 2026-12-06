@@ -150,7 +150,7 @@
       const pose = poseDesde(esquinas, vw, vh);
       if (!pose) return;
       let c = this.cartas.get(fisica);
-      if (!c) { c = { tramos: [] }; this.cartas.set(fisica, c); }
+      if (!c) { c = {}; this.cartas.set(fisica, c); }
       const nueva = !c.visto || ahora - c.visto > 500;
       const lado = Math.hypot(esquinas[1].x - esquinas[0].x, esquinas[1].y - esquinas[0].y);
       const salto = c.suave && Math.hypot(esquinas[0].x - c.suave[0].x, esquinas[0].y - c.suave[0].y) > lado * 2;
@@ -163,10 +163,6 @@
       c.vw = vw;
       c.vh = vh;
       c.visto = ahora;
-      // Tramos en que la carta estuvo a la vista sin cortes (para saber si se sacó a propósito)
-      if (nueva || !c.tramos.length) c.tramos.push([ahora, ahora]);
-      else c.tramos[c.tramos.length - 1][1] = ahora;
-      if (c.tramos.length > 8) c.tramos.shift();
     }
 
     // Suaviza las esquinas hacia la última lectura (se llama en cada cuadro de la animación)
@@ -195,20 +191,6 @@
       const c = this.cartas.get(fisica);
       const p = c && (cruda ? c.poseCruda : c.pose);
       return p ? centroDe(p) : null;
-    }
-
-    // ¿Se veía la carta en el instante t?
-    vistaEn(fisica, t, tolerancia = 300) {
-      const c = this.cartas.get(fisica);
-      return !!c && c.tramos.some(([a, b]) => t >= a - tolerancia && t <= b + tolerancia);
-    }
-
-    // ¿Se vio sin cortes desde t hasta ahora?
-    seguidaDesde(fisica, t, ahora) {
-      const c = this.cartas.get(fisica);
-      if (!c || !c.tramos.length) return false;
-      const [a, b] = c.tramos[c.tramos.length - 1];
-      return a <= t + 300 && ahora - b < 500;
     }
 
     olvidar() { this.cartas.clear(); }

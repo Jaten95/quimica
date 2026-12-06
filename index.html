@@ -1109,7 +1109,7 @@
     let id = carta.fisica;
     if (enMesa) {
       if (!volvio) { if (!modoAR) avisarRepetida(carta, 'mesa', ahora - antes); return; } // la misma carta sigue frente a la cámara
-      if (modoAR && !sacadaAProposito(carta.fisica, antes, ahora)) return; // la cámara se movió: la carta solo volvió a verse
+      if (modoAR) return; // en realidad aumentada cada átomo tiene su propia carta: volver a mostrarla no suma
       let vez = 2;
       while (cartas.includes(carta.fisica + '~' + vez)) vez++;
       id = carta.fisica + '~' + vez;
@@ -1159,6 +1159,7 @@
   // --- Realidad aumentada ---
   // ar.js calcula la pose 3D de cada carta que se ve; las figuras se dibujan paradas sobre sus cartas.
   // Juntar cartas las combina (o muestra el rechazo) y separarlas separa la figura.
+  // Cada átomo tiene su propia carta (copias impresas H, H-2, H-3…): mostrar otra vez la misma no suma.
   const seguidor = new AR.Seguidor();
   const CERCA = 4.0, LEJOS = 5.6;   // distancia entre centros de cartas, en lados de QR (una carta mide ~2,9)
   const cercania = new Map();        // "A|B" → true si esas dos cartas están juntas
@@ -1291,13 +1292,6 @@
     });
     const candidatos = [...new Set([...cerca].flatMap(gruposCon))].filter(i => i !== nuevo);
     return mejorEntre([...candidatos.slice(-9), nuevo], idx => idx.includes(nuevo));
-  }
-
-  // Una carta que vuelve a verse cuenta otra vez solo si se sacó a propósito: si cuando dejó de verse
-  // había otras cartas a la vista, alguna tuvo que seguir viéndose (si no, se movió la cámara).
-  function sacadaAProposito(f, antes, ahora) {
-    const otras = [...seguidor.cartas.keys()].filter(g => g !== f && seguidor.vistaEn(g, antes));
-    return !otras.length || otras.some(g => seguidor.seguidaDesde(g, antes, ahora));
   }
 
   function ponerAR(activo) {

@@ -11,7 +11,7 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 - `lewis.js`: estructuras de Lewis. Elementos con sus electrones de valencia; moléculas con enlaces (simple, doble, triple), pares libres y cargas formales; compuestos iónicos con sus iones entre corchetes. Los sólidos de red, aleaciones y moléculas muy grandes muestran una nota en el panel y en la cámara siguen como bolitas.
 - `apariencia.js`: cómo se ve cada sustancia en la vida real (forma, color y descripción), estado a 25 °C, período, grupo y masa molar.
 - `vista.js`: ilustración animada de "así se ve": líquido en vaso de precipitados, gas en matraz, polvo, cristales, cubos, metal, roca o mineral, y mercurio.
-- `tarjetas.html`: genera las cartas imprimibles, una por elemento (nombre en grande + QR pequeño en la esquina). Mazos:
+- `tarjetas.html`: genera las cartas imprimibles (nombre en grande + QR pequeño en la esquina). Copias: una por elemento (sin realidad aumentada se repite mostrando otra vez la carta) o, para realidad aumentada, las que piden los compuestos del mazo, hasta 6 por elemento (QR `H`, `H-2`, `H-3`…; el mazo esencial queda en 53 cartas y forma 104 compuestos). Mazos:
   - Esencial: 16 elementos comunes, con los que se forman 113 compuestos.
   - Para combinar: los 56 elementos que forman algún compuesto (los 193).
   - Tabla completa: los 118 elementos.
@@ -24,7 +24,7 @@ Con el botón del cubo (arriba a la derecha) cada carta sobre la mesa muestra su
 
 - Juntar dos cartas (que se toquen o casi) combina sus figuras con lo que tengan al lado; si no forman nada, sale el rechazo.
 - Separarlas separa la figura según qué cartas siguen juntas (H₂O → H₂ + O).
-- Mostrar la misma carta otra vez sigue sumando (H + H otra vez = H₂ sobre la carta). Para no sumar por accidente al mover la cámara, cuenta solo si las demás cartas siguieron a la vista.
+- Cada átomo necesita su propia carta: para H₂O, dos cartas de H y una de O. Mostrar otra vez la misma carta no suma (así no se suma por accidente al mover la cámara). Las copias se imprimen en `tarjetas.html` con la opción «Para realidad aumentada».
 - Lo que está en la mesa pero cuya carta no se ve queda en una bandeja abajo.
 - Con Lewis activo, la estructura flota sobre la carta. Tocar, arrastrar y el bote funcionan igual.
 - La pose supone las cartas de `tarjetas.html` (QR de 21 mm abajo a la derecha) sobre una mesa vista desde arriba.

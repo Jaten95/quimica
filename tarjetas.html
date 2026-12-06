@@ -15,23 +15,31 @@
   .tarjeta .nombre { font-size: 13pt; font-weight: 600; margin-top: 2mm; }
   .tarjeta .masa { font-size: 9pt; color: #333; margin-top: 1mm; }
   .tarjeta .qr { position: absolute; right: 3mm; bottom: 3mm; }
+  .tarjeta .copia { position: absolute; right: 4mm; top: 4mm; font-size: 11pt; color: #555; }
   @media print { .controles { display: none; } }
 </style>
 </head>
 <body>
 <div class="controles">
   <select id="modo"></select>
+  <select id="copias">
+    <option value="una">Una carta por elemento</option>
+    <option value="ar">Para realidad aumentada (cada átomo con su carta)</option>
+  </select>
   <span id="total"></span>
   <button onclick="window.print()">Imprimir</button>
 </div>
 <div class="hoja" id="hoja"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="elementos.js?v=20"></script>
-<script src="reacciones.js?v=20"></script>
+<script src="elementos.js?v=22"></script>
+<script src="reacciones.js?v=22"></script>
 <script>
   // Una carta por elemento: para repetir un elemento, en la app se saca la carta de la cámara
-  // y se vuelve a mostrar. Cada mazo elige qué elementos imprimir.
+  // y se vuelve a mostrar. En realidad aumentada cada átomo necesita su propia carta, así que se
+  // imprimen copias (QR "H-2", "H-3"…): las que pide el compuesto que más usa ese elemento, hasta 6.
+  // Cada mazo elige qué elementos imprimir.
+  const MAX_COPIAS = 6;
   const ESENCIALES = ['H', 'C', 'N', 'O', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'K', 'Ca', 'Fe', 'Cu', 'Zn'];
   const EN_COMPUESTOS = [...new Set(COMPUESTOS.flatMap(c => Object.keys(c.receta)))];
   const MAZOS = [
@@ -45,8 +53,21 @@
     return COMPUESTOS.filter(c => Object.keys(c.receta).every(s => mazo.elementos.includes(s)));
   }
 
-  function cartasDe(mazo) {
-    return ELEMENTOS.filter(e => mazo.elementos.includes(e.s));
+  // Copias de cada elemento del mazo
+  function copiasDe(mazo, conCopias) {
+    const comps = compuestosDe(mazo);
+    const copias = {};
+    mazo.elementos.forEach(s => {
+      const mayor = Math.max(1, ...comps.filter(c => c.receta[s]).map(c => c.receta[s]));
+      copias[s] = conCopias ? Math.min(MAX_COPIAS, mayor) : 1;
+    });
+    return copias;
+  }
+
+  // Lista de cartas a imprimir: { e, copia }
+  function cartasDe(mazo, copias) {
+    return ELEMENTOS.filter(e => mazo.elementos.includes(e.s))
+      .flatMap(e => Array.from({ length: copias[e.s] }, (_, k) => ({ e, copia: k + 1 })));
   }
 
   const selector = document.getElementById('modo');
@@ -59,13 +80,17 @@
 
   function pintar() {
     const mazo = MAZOS.find(m => m.id === selector.value);
-    const cartas = cartasDe(mazo);
+    const ar = document.getElementById('copias').value === 'ar';
+    const copias = copiasDe(mazo, ar);
+    const cartas = cartasDe(mazo, copias);
+    // Con copias, solo cuentan los compuestos para los que alcanzan las cartas
+    const formables = compuestosDe(mazo).filter(c => !ar || Object.entries(c.receta).every(([s, k]) => k <= copias[s]));
     document.getElementById('total').textContent = cartas.length + ' cartas, con las que se forman ' +
-      compuestosDe(mazo).length + ' compuestos';
+      formables.length + ' compuestos';
     const hoja = document.getElementById('hoja');
     hoja.replaceChildren();
 
-    cartas.forEach(e => {
+    cartas.forEach(({ e, copia }) => {
       const t = document.createElement('div');
       t.className = 'tarjeta';
 
@@ -89,14 +114,21 @@
       qr.className = 'qr';
 
       t.append(n, sim, nombre, masa, qr);
+      if (copia > 1) {
+        const marca = document.createElement('div');
+        marca.className = 'copia';
+        marca.textContent = '#' + copia;
+        t.appendChild(marca);
+      }
       hoja.appendChild(t);
 
-      // El QR contiene solo el símbolo del elemento
-      new QRCode(qr, { text: e.s, width: 80, height: 80, correctLevel: QRCode.CorrectLevel.M });
+      // El QR contiene el símbolo del elemento y, en las copias, su número: "H", "H-2", "H-3"
+      new QRCode(qr, { text: copia > 1 ? e.s + '-' + copia : e.s, width: 80, height: 80, correctLevel: QRCode.CorrectLevel.M });
     });
   }
 
   document.getElementById('modo').addEventListener('change', pintar);
+  document.getElementById('copias').addEventListener('change', pintar);
   pintar();
 </script>
 </body>
