@@ -34,7 +34,15 @@
   #camara { position: relative; height: 60vh; min-height: 320px; background: #05080b; overflow: hidden; }
   #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #video.espejo { transform: scaleX(-1); }
-  #capa { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; touch-action: manipulation; }
+  #capa { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .basura {
+    position: absolute; right: 16px; bottom: var(--abajo, 90px); z-index: 6; width: 62px; height: 62px; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer; color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(12, 20, 28, 0.7);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .basura svg { width: 28px; height: 28px; }
+  .basura.activa { transform: scale(1.18); background: rgba(170, 32, 32, 0.92); border-color: rgba(255, 170, 170, 0.8); }
   .acciones { position: absolute; top: 12px; right: 14px; z-index: 6; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .accion {
     padding: 8px 14px; border-radius: 8px; cursor: pointer;
@@ -159,6 +167,11 @@
       <button id="cambiar" class="accion" type="button">Cambiar cámara</button>
       <button id="limpiar" class="accion" type="button" disabled>Limpiar mesa</button>
     </div>
+    <button id="basura" class="basura" type="button" aria-label="Quitar lo seleccionado">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/>
+      </svg>
+    </button>
     <div class="abajo">
       <div id="previa" hidden>
         <p id="previa-texto" role="status"></p>
@@ -204,12 +217,12 @@
   </aside>
 </div>
 
-<script src="elementos.js?v=15"></script>
-<script src="reacciones.js?v=15"></script>
-<script src="escena.js?v=15"></script>
-<script src="apariencia.js?v=15"></script>
-<script src="vista.js?v=15"></script>
-<script src="lector.js?v=15"></script>
+<script src="elementos.js?v=17"></script>
+<script src="reacciones.js?v=17"></script>
+<script src="escena.js?v=17"></script>
+<script src="apariencia.js?v=17"></script>
+<script src="vista.js?v=17"></script>
+<script src="lector.js?v=17"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -218,7 +231,10 @@
   const escena = new Escena($('capa'));
   // Los dibujos de la cámara no se meten debajo de los avisos de abajo
   const zonaAbajo = document.querySelector('.abajo');
-  const medirAbajo = () => { escena.margenAbajo = zonaAbajo.offsetHeight + 24; };
+  const medirAbajo = () => {
+    escena.margenAbajo = zonaAbajo.offsetHeight + 24;
+    $('camara').style.setProperty('--abajo', (zonaAbajo.offsetHeight + 28) + 'px');
+  };
   if (window.ResizeObserver) new ResizeObserver(medirAbajo).observe(zonaAbajo);
   medirAbajo();
   const vista = new VistaReal($('vista'));
@@ -716,21 +732,12 @@
     $('seleccion').hidden = true;
   }
 
-  $('capa').addEventListener('click', ev => {
-    if (ocupado || enVistaPrevia) return;
-    const caja = $('capa').getBoundingClientRect();
-    const toque = escena.entidadEn(ev.clientX - caja.left, ev.clientY - caja.top);
-    const mismo = toque && toque.indice === seleccionado && (grupos[seleccionado].length === 1 || toque.atomo === seleccionAtomo);
-    if (!toque || mismo) deseleccionar();
-    else seleccionar(toque);
-  });
-
-  $('sel-quitar').addEventListener('click', () => {
-    if (seleccionado < 0 || ocupado) return;
-    const i = seleccionado, g = grupos[i];
+  // Quita del grupo i la carta id (y el resto se reacomoda), o el grupo completo si id es null
+  function quitarCosa(i, id) {
+    const g = grupos[i];
+    if (!g) return;
     ocultarAviso();
-    if (g.length === 1 || seleccionAtomo < 0) {
-      // Quita la figura completa (si es un compuesto, todas sus cartas)
+    if (!id || g.length === 1) {
       retirar(g);
       grupos.splice(i, 1);
       guardarMesa();
@@ -738,26 +745,193 @@
       estado.textContent = 'Quitaste ' + nombreGrupo(g) + '.';
       return;
     }
-    // Quita un átomo del compuesto; el resto se reacomoda
-    const id = cartaDeAtomo(g, escena.entidades[i], seleccionAtomo);
     retirar([id]);
     const nuevos = reagrupar(g.filter(x => x !== id));
     reemplazarGrupo(i, nuevos, 'Quitaste ' + simboloDe(id) + ' de ' + nombreGrupo(g) + '. El resto quedó como ' + listaY(nuevos.map(nombreGrupo)) + '.');
+  }
+
+  // Saca la carta id del grupo i (queda suelta; el resto se reacomoda), o separa todo si id es null.
+  // punto: dónde aparece el átomo separado (al soltarlo arrastrando).
+  function separarCosa(i, id, punto) {
+    const g = grupos[i];
+    if (!g || g.length < 2) return;
+    if (!id) {
+      const nuevos = g.map(x => [x]);
+      reemplazarGrupo(i, nuevos, 'Separaste ' + nombreGrupo(g) + ' en ' + listaY(nuevos.map(nombreGrupo)) + '.');
+      return;
+    }
+    const resto = reagrupar(g.filter(x => x !== id));
+    reemplazarGrupo(i, [...resto, [id]], 'Separaste ' + simboloDe(id) + ' de ' + nombreGrupo(g) + '. El resto quedó como ' + listaY(resto.map(nombreGrupo)) + '.');
+    if (punto) ponerEn(i + resto.length, punto);
+  }
+
+  // Coloca la figura k en un punto (desde ahí se desliza a su lugar)
+  function ponerEn(k, punto) {
+    const ent = escena.entidades[k];
+    if (!ent) return;
+    ent.x = punto.x;
+    ent.y = punto.y;
+    ent.tam = escena.posiciones()[k].tam;
+    ent.nacio = 0;
+  }
+
+  // Animación de fusión de los grupos combo.indices en el compuesto combo.r
+  function ejecutarFusion(combo, retraso = 0) {
+    ocupado = true;
+    estado.textContent = '¡Reaccionan!';
+    setTimeout(() => {
+      grupos = aplicarCombinacion(grupos, combo);
+      guardarMesa();
+      escena.fusionar(combo.r, combo.indices).then(() => {
+        mostrarCompuesto(combo.r, combo.cartas);
+        actualizarEstado(combo.r);
+        try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
+        ocupado = false;
+        finAnimacion = performance.now();
+      });
+    }, retraso);
+  }
+
+  $('sel-quitar').addEventListener('click', () => {
+    if (seleccionado < 0 || ocupado) return;
+    const g = grupos[seleccionado];
+    quitarCosa(seleccionado, g.length > 1 && seleccionAtomo >= 0 ? cartaDeAtomo(g, escena.entidades[seleccionado], seleccionAtomo) : null);
   });
 
   $('sel-separar').addEventListener('click', () => {
     if (seleccionado < 0 || ocupado) return;
-    const i = seleccionado, g = grupos[i];
-    if (seleccionAtomo < 0) {
-      // Separa el compuesto completo en átomos sueltos
-      const nuevos = g.map(id => [id]);
-      reemplazarGrupo(i, nuevos, 'Separaste ' + nombreGrupo(g) + ' en ' + listaY(nuevos.map(nombreGrupo)) + '.');
+    const g = grupos[seleccionado];
+    separarCosa(seleccionado, seleccionAtomo >= 0 ? cartaDeAtomo(g, escena.entidades[seleccionado], seleccionAtomo) : null);
+  });
+
+  // Tocar el bote quita lo seleccionado
+  $('basura').addEventListener('click', () => {
+    if (ocupado) return;
+    if (seleccionado >= 0) { $('sel-quitar').click(); return; }
+    estado.textContent = 'Arrastra aquí un átomo o una molécula para quitarlo, o selecciónalo y toca el bote.';
+  });
+
+  // --- Tocar y arrastrar en la cámara ---
+  // Tocar sin mover: selecciona. Arrastrar: a la basura quita; sobre otra figura combina si se puede;
+  // un átomo de una molécula soltado lejos se despega y queda solo.
+  const capa = $('capa');
+  let gesto = null; // { toque, x0, y0, movido, indice, atomo, id }
+
+  function puntoDe(ev) {
+    const r = capa.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+
+  function sobreBasura(ev) {
+    const r = $('basura').getBoundingClientRect(), m = 18;
+    return ev.clientX >= r.left - m && ev.clientX <= r.right + m && ev.clientY >= r.top - m && ev.clientY <= r.bottom + m;
+  }
+
+  // Figura bajo el punto, sin contar la que se arrastra (ni la molécula de la que sale el átomo)
+  function destinoEn(punto, g) {
+    for (let i = escena.entidades.length - 1; i >= 0; i--) {
+      if (i === g.indice) continue;
+      const e = escena.entidades[i];
+      if (e.x !== undefined && Math.hypot(punto.x - e.x, punto.y - e.y) <= e.tam * 1.15) return i;
+    }
+    return -1;
+  }
+
+  const cartasDelGesto = g => (g.atomo >= 0 ? [g.id] : grupos[g.indice]);
+
+  capa.addEventListener('pointerdown', ev => {
+    if (ocupado || enVistaPrevia) return;
+    const punto = puntoDe(ev);
+    gesto = { toque: escena.entidadEn(punto.x, punto.y), x0: punto.x, y0: punto.y, movido: false };
+    if (gesto.toque) capa.setPointerCapture(ev.pointerId);
+  });
+
+  capa.addEventListener('pointermove', ev => {
+    if (!gesto || !gesto.toque || ocupado) return;
+    const punto = puntoDe(ev);
+    if (!gesto.movido) {
+      if (Math.hypot(punto.x - gesto.x0, punto.y - gesto.y0) < 10) return;
+      // Empieza el arrastre
+      const { indice, atomo } = gesto.toque;
+      const g = grupos[indice];
+      gesto.indice = indice;
+      gesto.atomo = g.length > 1 ? atomo : -1;
+      if (gesto.atomo >= 0) gesto.id = cartaDeAtomo(g, escena.entidades[indice], gesto.atomo);
+      gesto.movido = true;
+      deseleccionar();
+      escena.empezarArrastre(escena.entidades[indice], gesto.atomo, punto.x, punto.y);
+    }
+    escena.moverArrastre(punto.x, punto.y);
+    const enBasura = sobreBasura(ev);
+    $('basura').classList.toggle('activa', enBasura);
+    const j = enBasura ? -1 : destinoEn(punto, gesto);
+    escena.objetivo = j >= 0
+      ? { ent: escena.entidades[j], r: buscarCompuesto(conteoDe([...cartasDelGesto(gesto), ...grupos[j]])) }
+      : null;
+  });
+
+  function terminarGesto() {
+    escena.terminarArrastre();
+    $('basura').classList.remove('activa');
+  }
+
+  capa.addEventListener('pointercancel', () => { gesto = null; terminarGesto(); });
+
+  capa.addEventListener('pointerup', ev => {
+    const g = gesto;
+    gesto = null;
+    if (!g) return;
+    const punto = puntoDe(ev);
+
+    if (!g.movido) {
+      // Toque: seleccionar o deseleccionar
+      const t = g.toque;
+      const mismo = t && t.indice === seleccionado && (grupos[seleccionado].length === 1 || t.atomo === seleccionAtomo);
+      if (!t || mismo) deseleccionar();
+      else seleccionar(t);
       return;
     }
-    // Saca un átomo del compuesto (queda suelto) y el resto se reacomoda
-    const id = cartaDeAtomo(g, escena.entidades[i], seleccionAtomo);
-    const resto = reagrupar(g.filter(x => x !== id));
-    reemplazarGrupo(i, [...resto, [id]], 'Separaste ' + simboloDe(id) + ' de ' + nombreGrupo(g) + '. El resto quedó como ' + listaY(resto.map(nombreGrupo)) + '.');
+
+    terminarGesto();
+    if (ocupado) return;
+
+    // A la basura
+    if (sobreBasura(ev)) {
+      quitarCosa(g.indice, g.atomo >= 0 ? g.id : null);
+      return;
+    }
+
+    // Sobre otra figura: combinar si la química lo permite
+    const j = destinoEn(punto, g);
+    if (j >= 0) {
+      const destino = grupos[j];
+      const nombreOrigen = g.atomo >= 0 ? simboloDe(g.id) : nombreGrupo(grupos[g.indice]);
+      const r = buscarCompuesto(conteoDe([...cartasDelGesto(g), ...destino]));
+      if (!r) {
+        escena.rechazar([escena.entidades[j], escena.entidades[g.indice]], punto.x, punto.y);
+        try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) { /* sin vibración */ }
+        estado.textContent = 'No se puede: ' + nombreOrigen + ' y ' + nombreGrupo(destino) + ' no forman ningún compuesto.';
+        return;
+      }
+      let origen = grupos[g.indice];
+      if (g.atomo >= 0) {
+        // El átomo sale de su molécula: lo que queda se reacomoda y el átomo queda donde se soltó
+        const resto = reagrupar(origen.filter(x => x !== g.id));
+        origen = [g.id];
+        grupos.splice(g.indice, 1, ...resto, origen);
+        guardarMesa();
+        reconstruir();
+        ponerEn(grupos.indexOf(origen), punto);
+      }
+      ejecutarFusion({ r, indices: [grupos.indexOf(origen), grupos.indexOf(destino)], cartas: [...origen, ...destino] });
+      return;
+    }
+
+    // Un átomo soltado lejos de su molécula se despega y queda solo
+    if (g.atomo >= 0 && Math.hypot(punto.x - g.x0, punto.y - g.y0) >= escena.despegue) {
+      separarCosa(g.indice, g.id, punto);
+    }
+    // Si no, todo vuelve a su lugar solo
   });
 
   // --- Aviso cuando la misma carta se lee y todavía no puede contar otra vez ---
@@ -851,6 +1025,7 @@
     const el = porSimbolo[carta.s];
     salirVistaPrevia(); // al escanear, la escena vuelve a mostrar la mesa
     deseleccionar();
+    if (gesto) { gesto = null; terminarGesto(); }
     grupos.push([id]);
     agregadaEn.set(carta.fisica, ahora);
     if (avisoCarta && avisoCarta.fisica === carta.fisica) ocultarAviso();
@@ -864,19 +1039,7 @@
       actualizarEstado(null, el);
       return;
     }
-    ocupado = true;
-    estado.textContent = '¡Reaccionan!';
-    setTimeout(() => {
-      grupos = aplicarCombinacion(grupos, combo);
-      guardarMesa();
-      escena.fusionar(combo.r, combo.indices).then(() => {
-        mostrarCompuesto(combo.r, combo.cartas);
-        actualizarEstado(combo.r);
-        try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
-        ocupado = false;
-        finAnimacion = performance.now();
-      });
-    }, 700);
+    ejecutarFusion(combo, 700);
   }
 
   $('limpiar').addEventListener('click', () => {

@@ -207,6 +207,90 @@ class Escena {
     return null;
   }
 
+  // --- Arrastrar ---
+  // Distancia (px) a la que un átomo arrastrado se despega de su molécula
+  get despegue() { return 60; }
+
+  empezarArrastre(ent, atomo, x, y) {
+    this.seleccion = null;
+    this.arrastre = { ent, atomo, x, y };
+    ent.oculto = atomo;
+  }
+
+  moverArrastre(x, y) {
+    if (!this.arrastre) return;
+    this.arrastre.x = x;
+    this.arrastre.y = y;
+  }
+
+  terminarArrastre() {
+    if (this.arrastre) this.arrastre.ent.oculto = -1;
+    this.arrastre = null;
+    this.objetivo = null;
+  }
+
+  // Temblor en las figuras y una ✕ roja donde se soltó
+  rechazar(entidades, x, y) {
+    const t = performance.now();
+    entidades.forEach(e => { if (e) e.sacudida = t; });
+    this.rechazo = { x, y, inicio: t };
+  }
+
+  // Átomo que se saca de una molécula: con un enlace estirado mientras no se despega
+  dibujarAtomoArrastrado() {
+    const c = this.ctx, a = this.arrastre, e = a.ent;
+    const p0 = e.puntos && e.puntos[a.atomo];
+    if (!p0) return;
+    const atomo = e.atomos[a.atomo];
+    if (Math.hypot(a.x - p0.x, a.y - p0.y) < this.despegue) {
+      c.save();
+      c.strokeStyle = 'rgba(255,255,255,0.7)';
+      c.lineWidth = 2;
+      c.setLineDash([4, 5]);
+      c.beginPath();
+      c.moveTo(p0.x, p0.y);
+      c.lineTo(a.x, a.y);
+      c.stroke();
+      c.restore();
+    }
+    esfera(c, a.x, a.y, p0.r, atomo.color);
+    if (p0.r > 9) texto(c, atomo.s, a.x, a.y + 1, p0.r * 0.8, textoSobre(atomo.color), true, false);
+  }
+
+  // Anillo sobre la figura de destino: verde si se puede combinar, rojo si no
+  dibujarObjetivo() {
+    const c = this.ctx, o = this.objetivo, e = o.ent;
+    if (e.x === undefined) return;
+    const color = o.r ? '#8fd694' : '#ff6b6b';
+    c.save();
+    c.strokeStyle = color;
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(e.x, e.y, e.tam * 1.15, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+    texto(c, o.r ? '→ ' + o.r.formula : 'No combinan', e.x, e.y - e.tam * 1.15 - 16, o.r ? 24 : 18, color, true);
+  }
+
+  dibujarRechazo(t) {
+    const c = this.ctx, r = this.rechazo;
+    const q = (t - r.inicio) / 700;
+    if (q >= 1) { this.rechazo = null; return; }
+    c.save();
+    c.globalAlpha = 1 - q;
+    c.strokeStyle = '#ff6b6b';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.arc(r.x, r.y, 20 + q * 30, 0, Math.PI * 2);
+    c.stroke();
+    const k = 12;
+    c.beginPath();
+    c.moveTo(r.x - k, r.y - k); c.lineTo(r.x + k, r.y + k);
+    c.moveTo(r.x + k, r.y - k); c.lineTo(r.x - k, r.y + k);
+    c.stroke();
+    c.restore();
+  }
+
   // Anillo punteado que gira alrededor de lo seleccionado (la figura o uno de sus átomos)
   dibujarSeleccion(e, t, atomo) {
     const c = this.ctx;
@@ -291,7 +375,12 @@ class Escena {
     const suave = 1 - Math.exp(-dt * 10);
     this.entidades.forEach((e, i) => {
       const p = pos[i];
-      if (e.x === undefined) {
+      const arrastrada = this.arrastre && this.arrastre.ent === e && this.arrastre.atomo < 0;
+      if (arrastrada) {
+        // La figura completa sigue al dedo
+        e.x = this.arrastre.x; e.y = this.arrastre.y;
+        if (e.tam === undefined) e.tam = p.tam;
+      } else if (e.x === undefined) {
         e.x = p.x; e.y = p.y; e.tam = p.tam;
       } else {
         e.x += (p.x - e.x) * suave;
@@ -299,13 +388,33 @@ class Escena {
         e.tam += (p.tam - e.tam) * suave;
       }
       const elegida = this.seleccion && this.seleccion.ent === e;
-      if (!elegida) e.giro += dt * 1.5; // la figura seleccionada se queda quieta para poder tocar sus átomos
+      const quieta = elegida || (this.arrastre && this.arrastre.ent === e);
+      if (!quieta) e.giro += dt * 1.5; // lo seleccionado o arrastrado no gira, para poder tocarlo
+      // Temblor cuando una combinación no es posible
+      let dx = 0;
+      if (e.sacudida) {
+        const q = (t - e.sacudida) / 450;
+        if (q < 1) dx = Math.sin(q * Math.PI * 6) * 10 * (1 - q);
+        else e.sacudida = 0;
+      }
       const escala = easeOutBack(clamp01((t - e.nacio) / 600));
-      this.dibujarEntidad(e, e.x, e.y, e.tam, escala);
+      if (arrastrada) return; // se dibuja al final, encima de las demás
+      this.dibujarEntidad(e, e.x + dx, e.y, e.tam, escala);
       if (elegida) this.dibujarSeleccion(e, t, this.seleccion.atomo);
     });
+    // La figura arrastrada va encima, algo más pequeña y transparente para ver el destino
+    if (this.arrastre && this.arrastre.atomo < 0) {
+      const e = this.arrastre.ent;
+      this.ctx.save();
+      this.ctx.globalAlpha = 0.85;
+      this.dibujarEntidad(e, e.x, e.y, e.tam * 0.8, 1);
+      this.ctx.restore();
+    }
+    if (this.objetivo) this.dibujarObjetivo();
+    if (this.arrastre && this.arrastre.atomo >= 0) this.dibujarAtomoArrastrado();
     if (this.fusion) this.dibujarFusion(t, dt);
     this.dibujarParticulas(dt);
+    if (this.rechazo) this.dibujarRechazo(t);
 
     requestAnimationFrame(tt => this.cuadro(tt));
   }
@@ -373,8 +482,9 @@ class Escena {
 
     c.strokeStyle = 'rgba(255,255,255,0.6)';
     c.lineWidth = Math.max(2, R * 0.05);
-    pts.forEach(p => {
-      if (p.enlace < 0) return;
+    const oculto = ent.oculto === undefined ? -1 : ent.oculto;
+    pts.forEach((p, k) => {
+      if (p.enlace < 0 || k === oculto || p.enlace === oculto) return;
       const q = pts[p.enlace];
       c.beginPath();
       c.moveTo(p.px, p.py);
@@ -382,7 +492,8 @@ class Escena {
       c.stroke();
     });
 
-    pts.forEach(p => {
+    pts.forEach((p, k) => {
+      if (k === oculto) return;
       const r = p.r * R;
       esfera(c, p.px, p.py, r, p.color);
       if (r > 9) texto(c, p.s, p.px, p.py + 1, r * 0.8, textoSobre(p.color), true, false);
