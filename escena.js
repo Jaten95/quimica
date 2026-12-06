@@ -189,6 +189,30 @@ class Escena {
     this.fusion = null;
     this.particulas = [];
     this.entidades = entidades;
+    this.seleccion = null;
+  }
+
+  // Índice de la figura que está en el punto (x, y) del lienzo, o -1
+  entidadEn(x, y) {
+    for (let i = this.entidades.length - 1; i >= 0; i--) {
+      const e = this.entidades[i];
+      if (e.x !== undefined && Math.hypot(x - e.x, y - e.y) <= e.tam * 1.15) return i;
+    }
+    return -1;
+  }
+
+  // Anillo punteado que gira alrededor de la figura seleccionada
+  dibujarSeleccion(e, t) {
+    const c = this.ctx;
+    c.save();
+    c.strokeStyle = '#ffd166';
+    c.lineWidth = 2.5;
+    c.setLineDash([8, 6]);
+    c.lineDashOffset = -t / 40;
+    c.beginPath();
+    c.arc(e.x, e.y, e.tam * 1.12, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
   }
 
   agregar(ent) {
@@ -211,6 +235,7 @@ class Escena {
       this.entidades = this.entidades.filter((_, i) => !indices.includes(i));
       this.entidades.push(nuevo);
       this.fusion = { inicio, desde, nuevo, resolve, chispas: false };
+      this.seleccion = null;
     });
   }
 
@@ -268,6 +293,7 @@ class Escena {
       e.giro += dt * 1.5;
       const escala = easeOutBack(clamp01((t - e.nacio) / 600));
       this.dibujarEntidad(e, e.x, e.y, e.tam, escala);
+      if (e === this.seleccion) this.dibujarSeleccion(e, t);
     });
     if (this.fusion) this.dibujarFusion(t, dt);
     this.dibujarParticulas(dt);

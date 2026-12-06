@@ -34,13 +34,16 @@
   #camara { position: relative; height: 60vh; min-height: 320px; background: #05080b; overflow: hidden; }
   #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #video.espejo { transform: scaleX(-1); }
-  #capa { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  #capa { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; touch-action: manipulation; }
   .acciones { position: absolute; top: 12px; right: 14px; z-index: 6; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .accion {
     padding: 8px 14px; border-radius: 8px; cursor: pointer;
     border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(12, 20, 28, 0.6); color: #fff; font-size: 14px;
   }
   .accion:disabled { opacity: 0.4; cursor: default; }
+  .seleccion { position: absolute; z-index: 7; display: flex; gap: 8px; transform: translateX(-50%); }
+  .seleccion[hidden] { display: none; }
+  .accion.quitar { background: rgba(120, 28, 28, 0.88); border-color: rgba(255, 160, 160, 0.55); }
   .marca { position: absolute; top: 14px; left: 18px; z-index: 6; margin: 0; font-family: var(--tabla); font-weight: 600; font-size: 22px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
   .abajo { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
   #estado, #aviso {
@@ -145,6 +148,10 @@
     <video id="video" playsinline muted autoplay></video>
     <canvas id="capa" aria-hidden="true"></canvas>
     <p class="marca">Tabla periódica QR</p>
+    <div id="seleccion" class="seleccion" hidden>
+      <button id="sel-separar" class="accion" type="button">Separar</button>
+      <button id="sel-quitar" class="accion quitar" type="button">Quitar</button>
+    </div>
     <div class="acciones">
       <button id="cambiar" class="accion" type="button">Cambiar cámara</button>
       <button id="limpiar" class="accion" type="button" disabled>Limpiar mesa</button>
@@ -163,7 +170,8 @@
     <section id="bienvenida" class="bienvenida">
       <h1>Junta elementos y mira qué se forma</h1>
       <p>Pon una carta frente a la cámara. Cuando las cartas de la mesa forman un compuesto real, se combinan solas.</p>
-      <p>Para repetir un elemento, usa otra copia de la carta o saca la misma de la cámara y muéstrala de nuevo después de unos 3 segundos.</p>
+      <p>Para repetir un elemento, usa otra copia de la carta o saca la misma de la cámara y muéstrala de nuevo después de un segundo y medio.</p>
+      <p>Si una carta entró por error, toca su figura en la cámara y elige "Quitar".</p>
     </section>
 
     <article id="detalle" hidden>
@@ -179,19 +187,19 @@
     <section class="mesa">
       <h2>En la mesa (<span id="cuenta">0</span>)</h2>
       <div class="chips" id="chips"></div>
-      <p class="ayuda" id="vacio">Escanea cartas para ponerlas aquí. Toca una para quitarla.</p>
+      <p class="ayuda" id="vacio">Escanea cartas para ponerlas aquí. Para quitar una, tócala aquí o toca su figura en la cámara.</p>
     </section>
 
     <p class="nota">Las combinaciones salen de una tabla de compuestos reales. Es solo informativo.</p>
   </aside>
 </div>
 
-<script src="elementos.js?v=12"></script>
-<script src="reacciones.js?v=12"></script>
-<script src="escena.js?v=12"></script>
-<script src="apariencia.js?v=12"></script>
-<script src="vista.js?v=12"></script>
-<script src="lector.js?v=12"></script>
+<script src="elementos.js?v=13"></script>
+<script src="reacciones.js?v=13"></script>
+<script src="escena.js?v=13"></script>
+<script src="apariencia.js?v=13"></script>
+<script src="vista.js?v=13"></script>
+<script src="lector.js?v=13"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -210,12 +218,13 @@
   let ocupado = false; // true mientras corre la animación de fusión
 
   // Repetir con la misma carta: si su QR deja de verse AUSENCIA_MS y vuelve, cuenta como otra vez.
-  const AUSENCIA_MS = 2500;
+  const AUSENCIA_MS = 1500;
   const ultimaVista = new Map(); // carta física → última vez que se leyó su QR
   const retiradas = new Set();   // cartas quitadas de la mesa: se ignoran hasta que salgan de la cámara
   let graciaHasta = 0;           // al abrir la cámara o volver a la pestaña, solo se registra lo que ya está en vista
   const agregadaEn = new Map();  // carta física → cuándo se sumó por última vez
   let finAnimacion = 0;          // cuándo terminó la última fusión
+  let seleccionado = -1;         // índice del grupo tocado en la cámara
 
   // Colores de las casillas, como en las tablas periódicas impresas
   const COLOR_CASILLA = {
@@ -502,6 +511,7 @@
   }
 
   function reconstruir() {
+    deseleccionar();
     enVistaPrevia = false;
     $('previa').hidden = true;
     pintarEscena();
@@ -515,6 +525,7 @@
 
   function entrarVistaPrevia(entidad, texto) {
     if (ocupado) return; // no se interrumpe una fusión en curso
+    deseleccionar();
     enVistaPrevia = true;
     escena.fijar([entidad]);
     $('previa-texto').textContent = texto;
@@ -591,6 +602,66 @@
     reconstruir();
   }
 
+  // --- Tocar una figura en la cámara para seleccionarla y quitarla ---
+  function seleccionar(i) {
+    const g = grupos[i];
+    const e = escena.entidades[i];
+    if (!g || !e) return;
+    seleccionado = i;
+    escena.seleccion = e;
+    const compuesto = g.length > 1;
+    const r = compuesto ? buscarCompuesto(conteoDe(g)) : null;
+    $('sel-separar').hidden = !compuesto;
+    $('sel-quitar').textContent = 'Quitar ' + (compuesto ? r.formula : simboloDe(g[0]));
+    // Los botones van encima de la figura; si no caben, debajo
+    const caja = $('seleccion');
+    caja.hidden = false;
+    const ancho = $('camara').clientWidth;
+    caja.style.left = Math.min(Math.max(e.x, 110), ancho - 110) + 'px';
+    caja.style.top = (e.y - e.tam * 1.15 - 46) + 'px';
+    // Si choca con los botones de arriba o con el título, va debajo del nombre de la figura
+    const choca = otro => {
+      const a = caja.getBoundingClientRect(), b = otro.getBoundingClientRect();
+      return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
+    };
+    if (choca(document.querySelector('.acciones')) || choca(document.querySelector('.marca')) || e.y - e.tam * 1.15 - 46 < 8) {
+      caja.style.top = (e.y + e.tam * (e.tipo === 'compuesto' ? 1.9 : 1.6) + 24) + 'px';
+    }
+    if (compuesto) mostrarCompuesto(r, g); else mostrarElemento(porSimbolo[simboloDe(g[0])]);
+  }
+
+  function deseleccionar() {
+    seleccionado = -1;
+    escena.seleccion = null;
+    $('seleccion').hidden = true;
+  }
+
+  $('capa').addEventListener('click', ev => {
+    if (ocupado || enVistaPrevia) return;
+    const caja = $('capa').getBoundingClientRect();
+    const i = escena.entidadEn(ev.clientX - caja.left, ev.clientY - caja.top);
+    if (i < 0 || i === seleccionado) deseleccionar();
+    else seleccionar(i);
+  });
+
+  // Quita la figura completa (si es un compuesto, todas sus cartas)
+  $('sel-quitar').addEventListener('click', () => {
+    if (seleccionado < 0 || ocupado) return;
+    ocultarAviso();
+    retirar(grupos[seleccionado]);
+    grupos = grupos.filter((_, i) => i !== seleccionado);
+    guardarMesa();
+    reconstruir();
+  });
+
+  // Deshace un compuesto en sus átomos, para quitar solo la carta equivocada
+  $('sel-separar').addEventListener('click', () => {
+    if (seleccionado < 0 || ocupado) return;
+    grupos = grupos.flatMap((g, i) => (i === seleccionado ? g.map(id => [id]) : [g]));
+    guardarMesa();
+    reconstruir();
+  });
+
   // --- Aviso cuando la misma carta se lee y todavía no puede contar otra vez ---
   const aviso = $('aviso');
   let avisoCarta = null;    // { fisica, nombre, tipo: 'mesa' | 'retirada', listoDesde }
@@ -643,7 +714,7 @@
       const inicio = avisoCarta.tipo === 'retirada'
         ? 'Quitaste ' + nombre + ' de la mesa. Para ponerla de nuevo, '
         : capitalizar(nombre) + ' ya está en la mesa. Para sumarla otra vez, ';
-      aviso.textContent = inicio + 'sácala de la cámara unos segundos y vuelve a mostrarla.';
+      aviso.textContent = inicio + 'sácala de la cámara un momento y vuelve a mostrarla.';
       aviso.classList.remove('listo');
     }
   }
@@ -681,6 +752,7 @@
 
     const el = porSimbolo[carta.s];
     salirVistaPrevia(); // al escanear, la escena vuelve a mostrar la mesa
+    deseleccionar();
     grupos.push([id]);
     agregadaEn.set(carta.fisica, ahora);
     if (avisoCarta && avisoCarta.fisica === carta.fisica) ocultarAviso();
