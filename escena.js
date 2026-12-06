@@ -1,0 +1,438 @@
+// Escena animada que se dibuja sobre la cámara.
+// - Átomo: modelo de Bohr (núcleo + electrones girando en sus capas).
+// - Compuesto: racimo de átomos enlazados que gira despacio, con su fórmula.
+// - Fusión: los átomos giran en espiral al centro, destello, chispas y aparece el compuesto.
+// Necesita que elementos.js esté cargado antes.
+
+const DATOS_ELEMENTO = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
+
+// Colores CPK (convención de modelos moleculares) para los elementos más comunes
+const COLOR_ELEMENTO = {
+  H: '#ffffff', He: '#d9ffff', Li: '#cc80ff', Be: '#c2ff00', B: '#ffb5b5', C: '#9a9a9a',
+  N: '#3050f8', O: '#ff0d0d', F: '#90e050', Ne: '#b3e3f5', Na: '#ab5cf2', Mg: '#8aff00',
+  Al: '#bfa6a6', Si: '#f0c8a0', P: '#ff8000', S: '#ffff30', Cl: '#1ff01f', Ar: '#80d1e3',
+  K: '#8f40d4', Ca: '#3dff00', Ti: '#bfc2c7', Cr: '#8a99c7', Mn: '#9c7ac7', Fe: '#e06633',
+  Co: '#f090a0', Ni: '#50d050', Cu: '#c88033', Zn: '#7d80b0', Br: '#a62929', Ag: '#c0c0c0',
+  I: '#940094', Pt: '#d0d0e0', Au: '#ffd123', Hg: '#b8b8d0', Pb: '#575961', U: '#008fff'
+};
+
+// Para el resto, un color por categoría
+const COLOR_CATEGORIA = {
+  'no metal': '#9be28f', 'gas noble': '#7fd1ff', 'alcalino': '#ab5cf2', 'alcalinotérreo': '#56c271',
+  'metal de transición': '#e0a060', 'metal postransición': '#a0a8b8', 'metaloide': '#c9b26b',
+  'halógeno': '#4fe07a', 'lantánido': '#ff9ec7', 'actínido': '#ff6f6f'
+};
+
+function colorDe(el) {
+  return COLOR_ELEMENTO[el.s] || COLOR_CATEGORIA[el.categoria] || '#cccccc';
+}
+
+// --- Electrones por capa (regla de llenado + excepciones conocidas) ---
+const SUBCAPAS = [[1, 2], [2, 2], [2, 6], [3, 2], [3, 6], [4, 2], [3, 10], [4, 6], [5, 2], [4, 10],
+  [5, 6], [6, 2], [4, 14], [5, 10], [6, 6], [7, 2], [5, 14], [6, 10], [7, 6]];
+
+const EXCEPCIONES_CAPAS = {
+  24: [2, 8, 13, 1], 29: [2, 8, 18, 1], 41: [2, 8, 18, 12, 1], 42: [2, 8, 18, 13, 1],
+  44: [2, 8, 18, 15, 1], 45: [2, 8, 18, 16, 1], 46: [2, 8, 18, 18], 47: [2, 8, 18, 18, 1],
+  57: [2, 8, 18, 18, 9, 2], 58: [2, 8, 18, 19, 9, 2], 64: [2, 8, 18, 25, 9, 2],
+  78: [2, 8, 18, 32, 17, 1], 79: [2, 8, 18, 32, 18, 1], 89: [2, 8, 18, 32, 18, 9, 2],
+  90: [2, 8, 18, 32, 18, 10, 2], 91: [2, 8, 18, 32, 20, 9, 2], 92: [2, 8, 18, 32, 21, 9, 2],
+  93: [2, 8, 18, 32, 22, 9, 2], 96: [2, 8, 18, 32, 25, 9, 2], 103: [2, 8, 18, 32, 32, 8, 3]
+};
+
+function capasDe(z) {
+  if (EXCEPCIONES_CAPAS[z]) return EXCEPCIONES_CAPAS[z];
+  const capas = [];
+  let resto = z;
+  for (const [n, cupo] of SUBCAPAS) {
+    if (resto <= 0) break;
+    const e = Math.min(cupo, resto);
+    capas[n - 1] = (capas[n - 1] || 0) + e;
+    resto -= e;
+  }
+  return Array.from(capas, c => c || 0);
+}
+
+// --- Fórmula → { símbolo: cantidad }. Entiende subíndices y paréntesis: Ca(OH)₂, CO(NH₂)₂ ---
+const SUBINDICES = '₀₁₂₃₄₅₆₇₈₉';
+
+function atomosDe(formula) {
+  let i = 0;
+  const numero = () => {
+    let n = '';
+    while (i < formula.length && SUBINDICES.includes(formula[i])) n += SUBINDICES.indexOf(formula[i++]);
+    return n ? parseInt(n, 10) : 1;
+  };
+  const grupo = () => {
+    const cuenta = {};
+    const sumar = (s, k) => { cuenta[s] = (cuenta[s] || 0) + k; };
+    while (i < formula.length && formula[i] !== ')') {
+      const ch = formula[i];
+      if (ch === '(') {
+        i++;
+        const interno = grupo();
+        i++; // cierra ')'
+        const m = numero();
+        for (const s in interno) sumar(s, interno[s] * m);
+      } else if (ch >= 'A' && ch <= 'Z') {
+        let s = ch;
+        i++;
+        if (i < formula.length && formula[i] >= 'a' && formula[i] <= 'z') s += formula[i++];
+        sumar(s, numero());
+      } else {
+        i++;
+      }
+    }
+    return cuenta;
+  };
+  return grupo();
+}
+
+// --- Racimo de átomos para dibujar un compuesto (coordenadas normalizadas a radio ~0.9) ---
+function radioRelativo(s) {
+  if (s === 'H') return 0.32;
+  return DATOS_ELEMENTO[s].n <= 10 ? 0.42 : 0.52;
+}
+
+function armarRacimo(formula) {
+  const cuenta = atomosDe(formula);
+  // Al centro va el elemento que menos se repite (y el más pesado si empatan)
+  const orden = Object.entries(cuenta)
+    .sort((a, b) => a[1] - b[1] || DATOS_ELEMENTO[b[0]].n - DATOS_ELEMENTO[a[0]].n);
+  const lista = [];
+  orden.forEach(([s, k]) => { for (let j = 0; j < k; j++) lista.push(s); });
+
+  const externos = lista.length - 1;
+  const doblado = externos === 2 && ['O', 'S', 'N'].includes(lista[0]); // H₂O, H₂S, SO₂, NO₂
+  const pts = lista.map((s, i) => {
+    let x = 0, y = 0;
+    if (i > 0) {
+      let r, a;
+      if (doblado) {
+        r = 1; a = Math.PI / 2 + (i === 1 ? -0.91 : 0.91);
+      } else if (externos <= 6) {
+        r = 1; a = -Math.PI / 2 + (i - 1) * 2 * Math.PI / externos;
+      } else {
+        r = 0.9 * Math.sqrt(i); a = i * 2.39996; // girasol para moléculas grandes
+      }
+      x = r * Math.cos(a);
+      y = r * Math.sin(a);
+    }
+    return { s, x, y, r: radioRelativo(s), color: colorDe(DATOS_ELEMENTO[s]), enlace: -1 };
+  });
+
+  // Cada átomo se enlaza con el átomo anterior más cercano
+  for (let i = 1; i < pts.length; i++) {
+    let mejor = Infinity;
+    for (let j = 0; j < i; j++) {
+      const d = (pts[i].x - pts[j].x) ** 2 + (pts[i].y - pts[j].y) ** 2;
+      if (d < mejor) { mejor = d; pts[i].enlace = j; }
+    }
+  }
+
+  // Centrar y escalar
+  const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+  const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+  pts.forEach(p => { p.x -= cx; p.y -= cy; });
+  const ext = Math.max(...pts.map(p => Math.hypot(p.x, p.y) + p.r));
+  const k = 0.9 / ext;
+  pts.forEach(p => { p.x *= k; p.y *= k; p.r *= k; });
+  return pts;
+}
+
+// --- Utilidades de dibujo ---
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const easeOutBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+
+function rgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function oscuro(hex, f = 0.45) {
+  const [r, g, b] = rgb(hex);
+  return `rgb(${Math.round(r * f)},${Math.round(g * f)},${Math.round(b * f)})`;
+}
+
+function textoSobre(hex) {
+  const [r, g, b] = rgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#111' : '#fff';
+}
+
+function esfera(c, x, y, r, color) {
+  const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.3, color);
+  g.addColorStop(1, oscuro(color));
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+}
+
+function halo(c, x, y, r) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, 'rgba(0,0,0,0.55)');
+  g.addColorStop(0.7, 'rgba(0,0,0,0.35)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+}
+
+function texto(c, s, x, y, tam, color, negrita, sombra = true) {
+  c.font = (negrita ? '700 ' : '') + Math.round(tam) + 'px system-ui, -apple-system, sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  if (sombra) { c.shadowColor = 'rgba(0,0,0,0.85)'; c.shadowBlur = 6; }
+  c.fillStyle = color;
+  c.fillText(s, x, y);
+  c.shadowBlur = 0;
+}
+
+// --- Escena ---
+class Escena {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.entidades = [];
+    this.fusion = null;
+    this.particulas = [];
+    this.w = 0;
+    this.h = 0;
+    this.ahora = performance.now();
+    requestAnimationFrame(t => this.cuadro(t));
+  }
+
+  atomo(el) {
+    return { tipo: 'atomo', el, nacio: performance.now(), giro: Math.random() * Math.PI * 2 };
+  }
+
+  compuesto(r) {
+    return { tipo: 'compuesto', r, atomos: armarRacimo(r.formula), nacio: performance.now(), giro: 0 };
+  }
+
+  fijar(entidades) {
+    this.fusion = null;
+    this.particulas = [];
+    this.entidades = entidades;
+  }
+
+  agregar(ent) {
+    this.entidades.push(ent);
+  }
+
+  // Funde todo lo que hay en escena en el compuesto r. Se resuelve cuando termina la animación.
+  fusionar(r) {
+    return new Promise(resolve => {
+      const pos = this.posiciones();
+      const desde = this.entidades.map((ent, i) => ({ ent, ...pos[i] }));
+      const inicio = performance.now();
+      const nuevo = this.compuesto(r);
+      nuevo.nacio = inicio + 1000; // aparece después del destello
+      this.entidades = [nuevo];
+      this.fusion = { inicio, desde, resolve, chispas: false };
+    });
+  }
+
+  ajustarTamano() {
+    const caja = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    if (caja.width !== this.w || caja.height !== this.h) {
+      this.w = caja.width;
+      this.h = caja.height;
+      this.canvas.width = Math.round(this.w * dpr);
+      this.canvas.height = Math.round(this.h * dpr);
+    }
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  posiciones(lista = this.entidades) {
+    const n = Math.max(lista.length, 1);
+    const tam = Math.min(0.45 * this.w / n, 0.3 * this.h);
+    return lista.map((e, i) => ({
+      x: this.w * (2 * i + 1) / (2 * n),
+      y: this.h * 0.45,
+      tam: e.tipo === 'compuesto' ? tam * 0.85 : tam
+    }));
+  }
+
+  cuadro(t) {
+    const dt = Math.min(0.05, (t - this.ahora) / 1000);
+    this.ahora = t;
+    this.ajustarTamano();
+    this.ctx.clearRect(0, 0, this.w, this.h);
+
+    const pos = this.posiciones();
+    this.entidades.forEach((e, i) => {
+      e.giro += dt * 1.5;
+      const escala = easeOutBack(clamp01((t - e.nacio) / 600));
+      this.dibujarEntidad(e, pos[i].x, pos[i].y, pos[i].tam, escala);
+    });
+    if (this.fusion) this.dibujarFusion(t, dt);
+    this.dibujarParticulas(dt);
+
+    requestAnimationFrame(tt => this.cuadro(tt));
+  }
+
+  dibujarEntidad(e, x, y, tam, escala) {
+    if (e.tipo === 'atomo') this.dibujarAtomo(e, x, y, tam, escala);
+    else this.dibujarCompuesto(e, x, y, tam, escala);
+  }
+
+  dibujarAtomo(ent, x, y, tam, escala) {
+    const c = this.ctx;
+    const el = ent.el;
+    const R = tam * escala;
+    if (R <= 0.5) return;
+    const capas = capasDe(el.n);
+    const color = colorDe(el);
+    const nucleo = R * 0.2;
+    const paso = (R * 0.95 - nucleo * 1.4) / capas.length;
+
+    halo(c, x, y, R * 1.25);
+
+    capas.forEach((num, i) => {
+      const r = nucleo * 1.4 + paso * (i + 1);
+      c.strokeStyle = 'rgba(255,255,255,0.25)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.stroke();
+
+      const sentido = i % 2 ? -1 : 1;
+      const giro = ent.giro * sentido * (1.6 / (i + 1)); // capas externas más lentas
+      const re = Math.max(1.5, Math.min(4, R * 0.035));
+      c.fillStyle = '#7fd1ff';
+      c.shadowColor = '#7fd1ff';
+      c.shadowBlur = 6;
+      for (let j = 0; j < num; j++) {
+        const a = giro + j * 2 * Math.PI / num;
+        c.beginPath();
+        c.arc(x + r * Math.cos(a), y + r * Math.sin(a), re, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.shadowBlur = 0;
+    });
+
+    esfera(c, x, y, nucleo, color);
+    texto(c, el.s, x, y + 1, nucleo * 0.95, textoSobre(color), true, false);
+    if (escala > 0.6) texto(c, el.nombre, x, y + R + Math.max(12, tam * 0.17), Math.max(12, tam * 0.17), '#ffffff', true);
+  }
+
+  dibujarCompuesto(ent, x, y, tam, escala) {
+    const c = this.ctx;
+    const R = tam * escala * (1 + 0.025 * Math.sin(this.ahora / 400));
+    if (R <= 0.5) return;
+    const a = ent.giro * 0.35;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    const pts = ent.atomos.map(p => ({
+      ...p,
+      px: x + (p.x * cos - p.y * sin) * R,
+      py: y + (p.x * sin + p.y * cos) * R
+    }));
+
+    halo(c, x, y, R * 1.3);
+
+    c.strokeStyle = 'rgba(255,255,255,0.6)';
+    c.lineWidth = Math.max(2, R * 0.05);
+    pts.forEach(p => {
+      if (p.enlace < 0) return;
+      const q = pts[p.enlace];
+      c.beginPath();
+      c.moveTo(p.px, p.py);
+      c.lineTo(q.px, q.py);
+      c.stroke();
+    });
+
+    pts.forEach(p => {
+      const r = p.r * R;
+      esfera(c, p.px, p.py, r, p.color);
+      if (r > 9) texto(c, p.s, p.px, p.py + 1, r * 0.8, textoSobre(p.color), true, false);
+    });
+
+    if (escala > 0.6) {
+      const fF = Math.max(20, tam * 0.32);
+      const fN = Math.max(12, tam * 0.15);
+      texto(c, ent.r.formula, x, y + R + fF * 0.85, fF, '#9be28f', true);
+      texto(c, ent.r.nombre, x, y + R + fF * 1.6 + fN * 0.6, fN, '#ffffff', true);
+    }
+  }
+
+  dibujarFusion(t, dt) {
+    const f = this.fusion;
+    const c = this.ctx;
+    const e = t - f.inicio;
+    const cx = this.w / 2;
+    const cy = this.h * 0.45;
+
+    // 1) Los átomos giran en espiral hacia el centro y se encogen
+    const p = clamp01(e / 900);
+    if (p < 1) {
+      const k = p * p * p;
+      const vuelta = p * p * Math.PI * 1.5;
+      const cos = Math.cos(vuelta), sin = Math.sin(vuelta);
+      c.save();
+      c.globalAlpha = 1 - clamp01((e - 700) / 200);
+      f.desde.forEach(d => {
+        d.ent.giro += dt * (2 + 12 * p);
+        const dx = d.x - cx, dy = d.y - cy;
+        const x = cx + (dx * cos - dy * sin) * (1 - k);
+        const y = cy + (dx * sin + dy * cos) * (1 - k);
+        this.dibujarEntidad(d.ent, x, y, d.tam, 1 - 0.55 * p);
+      });
+      c.restore();
+    }
+
+    // 2) Chispas
+    if (!f.chispas && e >= 900) {
+      f.chispas = true;
+      const colores = f.desde.flatMap(d => d.ent.tipo === 'atomo' ? [colorDe(d.ent.el), '#7fd1ff'] : d.ent.atomos.map(a => a.color));
+      for (let i = 0; i < 40; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 90 + Math.random() * 220;
+        this.particulas.push({
+          x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+          vida: 0, max: 0.6 + Math.random() * 0.6,
+          color: colores[i % colores.length], r: 1.5 + Math.random() * 2.5
+        });
+      }
+    }
+
+    // 3) Destello
+    const q = (e - 850) / 550;
+    if (q >= 0 && q <= 1) {
+      const radio = Math.max(1, Math.max(this.w, this.h) * 0.7 * easeOutCubic(q));
+      const g = c.createRadialGradient(cx, cy, 0, cx, cy, radio);
+      g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - q)})`);
+      g.addColorStop(0.4, `rgba(180,230,255,${0.6 * (1 - q)})`);
+      g.addColorStop(1, 'rgba(180,230,255,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, this.w, this.h);
+    }
+
+    if (e >= 1700) {
+      this.fusion = null;
+      f.resolve();
+    }
+  }
+
+  dibujarParticulas(dt) {
+    const c = this.ctx;
+    this.particulas = this.particulas.filter(p => (p.vida += dt) < p.max);
+    this.particulas.forEach(p => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.97;
+      p.vy *= 0.97;
+      c.globalAlpha = 1 - p.vida / p.max;
+      c.fillStyle = p.color;
+      c.beginPath();
+      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      c.fill();
+    });
+    c.globalAlpha = 1;
+  }
+}
