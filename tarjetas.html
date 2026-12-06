@@ -11,7 +11,6 @@
   .hoja { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
   .tarjeta { position: relative; height: 60mm; box-sizing: border-box; padding: 4mm; border: 1px solid #444; border-radius: 3mm; break-inside: avoid; }
   .tarjeta .n { font-size: 10pt; }
-  .tarjeta .copia { position: absolute; top: 4mm; right: 4mm; font-size: 10pt; color: #555; }
   .tarjeta .sim { font-size: 34pt; font-weight: 700; line-height: 1; }
   .tarjeta .nombre { font-size: 13pt; font-weight: 600; margin-top: 2mm; }
   .tarjeta .masa { font-size: 9pt; color: #333; margin-top: 1mm; }
@@ -28,33 +27,26 @@
 <div class="hoja" id="hoja"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="elementos.js?v=7"></script>
-<script src="reacciones.js?v=7"></script>
+<script src="elementos.js?v=20"></script>
+<script src="reacciones.js?v=20"></script>
 <script>
-  // Mazos: cada uno junta los compuestos de hasta cierto número de átomos (y, si aplica, solo
-  // de ciertos elementos) e imprime tantas copias de cada elemento como pida la receta que más necesita.
+  // Una carta por elemento: para repetir un elemento, en la app se saca la carta de la cámara
+  // y se vuelve a mostrar. Cada mazo elige qué elementos imprimir.
   const ESENCIALES = ['H', 'C', 'N', 'O', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'K', 'Ca', 'Fe', 'Cu', 'Zn'];
+  const EN_COMPUESTOS = [...new Set(COMPUESTOS.flatMap(c => Object.keys(c.receta)))];
   const MAZOS = [
-    { id: 'esencial', nombre: 'Mazo esencial (elementos comunes, hasta 6 átomos)', max: 6, elementos: ESENCIALES },
-    { id: 'basico', nombre: 'Mazo básico (hasta 4 átomos)', max: 4 },
-    { id: 'medio', nombre: 'Mazo medio (hasta 6 átomos)', max: 6 },
-    { id: 'completo', nombre: 'Mazo completo (hasta 12 átomos)', max: 12 },
-    { id: 'tabla', nombre: 'Tabla completa (1 de cada elemento)' }
+    { id: 'esencial', nombre: 'Mazo esencial (elementos comunes)', elementos: ESENCIALES },
+    { id: 'combinar', nombre: 'Mazo para combinar (todos los que forman compuestos)', elementos: EN_COMPUESTOS },
+    { id: 'tabla', nombre: 'Tabla completa (los 118 elementos)', elementos: ELEMENTOS.map(e => e.s) }
   ];
 
+  // Compuestos que se pueden formar solo con los elementos del mazo
   function compuestosDe(mazo) {
-    return COMPUESTOS.filter(c => c.cartas <= mazo.max &&
-      (!mazo.elementos || Object.keys(c.receta).every(s => mazo.elementos.includes(s))));
+    return COMPUESTOS.filter(c => Object.keys(c.receta).every(s => mazo.elementos.includes(s)));
   }
 
   function cartasDe(mazo) {
-    if (mazo.id === 'tabla') return ELEMENTOS.map(e => ({ el: e, copia: 1, de: 1 }));
-    const copias = {};
-    compuestosDe(mazo).forEach(c => {
-      for (const s in c.receta) copias[s] = Math.max(copias[s] || 0, c.receta[s]);
-    });
-    return ELEMENTOS.filter(e => copias[e.s])
-      .flatMap(e => Array.from({ length: copias[e.s] }, (_, i) => ({ el: e, copia: i + 1, de: copias[e.s] })));
+    return ELEMENTOS.filter(e => mazo.elementos.includes(e.s));
   }
 
   const selector = document.getElementById('modo');
@@ -68,12 +60,12 @@
   function pintar() {
     const mazo = MAZOS.find(m => m.id === selector.value);
     const cartas = cartasDe(mazo);
-    document.getElementById('total').textContent = cartas.length + ' cartas' +
-      (mazo.id === 'tabla' ? '' : ' · forman ' + compuestosDe(mazo).length + ' compuestos');
+    document.getElementById('total').textContent = cartas.length + ' cartas, con las que se forman ' +
+      compuestosDe(mazo).length + ' compuestos';
     const hoja = document.getElementById('hoja');
     hoja.replaceChildren();
 
-    cartas.forEach(({ el: e, copia, de }) => {
+    cartas.forEach(e => {
       const t = document.createElement('div');
       t.className = 'tarjeta';
 
@@ -97,17 +89,10 @@
       qr.className = 'qr';
 
       t.append(n, sim, nombre, masa, qr);
-      if (de > 1) {
-        const c = document.createElement('div');
-        c.className = 'copia';
-        c.textContent = '#' + copia;
-        t.appendChild(c);
-      }
       hoja.appendChild(t);
 
-      // QR: copia 1 → "H"; copias siguientes → "H-2", "H-3"...
-      const texto = copia === 1 ? e.s : e.s + '-' + copia;
-      new QRCode(qr, { text: texto, width: 80, height: 80, correctLevel: QRCode.CorrectLevel.M });
+      // El QR contiene solo el símbolo del elemento
+      new QRCode(qr, { text: e.s, width: 80, height: 80, correctLevel: QRCode.CorrectLevel.M });
     });
   }
 

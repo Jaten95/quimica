@@ -9,18 +9,16 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 - `escena.js`: dibujo animado sobre la cámara (modelo de Bohr de cada elemento, animación de fusión y molécula del compuesto).
 - `apariencia.js`: cómo se ve cada sustancia en la vida real (forma, color y descripción), estado a 25 °C, período, grupo y masa molar.
 - `vista.js`: ilustración animada de "así se ve": líquido en vaso de precipitados, gas en matraz, polvo, cristales, cubos, metal, roca o mineral, y mercurio.
-- `tarjetas.html`: genera las cartas imprimibles (nombre en grande + QR pequeño en la esquina). Mazos:
-  - Esencial: 36 cartas de elementos comunes, forman 84 compuestos.
-  - Básico (hasta 4 átomos): 67 cartas, 106 compuestos.
-  - Medio (hasta 6 átomos): 90 cartas, 154 compuestos.
-  - Completo (hasta 12 átomos): 117 cartas, 182 compuestos.
-  - Tabla completa: 118 cartas, una de cada elemento.
+- `tarjetas.html`: genera las cartas imprimibles, una por elemento (nombre en grande + QR pequeño en la esquina). Mazos:
+  - Esencial: 16 elementos comunes, con los que se forman 113 compuestos.
+  - Para combinar: los 56 elementos que forman algún compuesto (los 193).
+  - Tabla completa: los 118 elementos.
 - `elementos.js`: datos de los 118 elementos.
 - `reacciones.js`: 193 compuestos reales de 56 elementos, la búsqueda, las pistas y la ecuación de formación.
 
 ## Cartas y recetas
 
-- El QR de la carta trae el símbolo y, si es copia, su número: `H`, `H-2`, `H-3`. Así se pueden poner varias cartas del mismo elemento.
+- El QR de la carta trae solo el símbolo (`H`). La app también acepta copias impresas con número (`H-2`, `H-3`), aunque no hacen falta.
 - También se puede repetir con la misma carta: si sale de la cámara 1,5 segundos y vuelve a mostrarse, cuenta otra vez (C + O + la misma O otra vez = CO₂).
 - En la cámara se puede tocar un átomo suelto, un átomo dentro de una molécula o la molécula completa para seleccionarlo; la barra de abajo explica cómo separarlo, quitarlo o combinarlo. Con algo seleccionado aparece el bote de basura: tocarlo quita lo seleccionado.
 - También se puede arrastrar: al bote de basura (abajo a la derecha) para quitar; un átomo de una molécula soltado lejos se despega y queda solo; sobre otra figura se combinan si forman un compuesto de la tabla (anillo verde) o, si no, aparece el rechazo (anillo rojo, temblor y ✕).
