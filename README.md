@@ -5,7 +5,8 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 ## Archivos
 
 - `index.html`: la app. En horizontal, la cámara ocupa la izquierda y la información la derecha; en vertical, la cámara va arriba. Cada carta nueva aparece como átomo animado sobre la cámara y, si lo que hay en la mesa forma un compuesto, se fusiona solo.
-- `lector.js`: cámara y lectura de QR. Usa el lector nativo del navegador si existe y, si no, jsQR. Lee el cuadro completo de la cámara, así que la carta puede estar en cualquier parte de la imagen.
+- `lector.js`: cámara y lectura de QR. Usa el lector nativo del navegador si existe (Android) y, si no, ZXing en WebAssembly (`vendor/zxing`, iPhone/iPad), que lee varias cartas por cuadro con sus 4 esquinas; si no carga, jsQR. Lee el cuadro completo de la cámara, así que la carta puede estar en cualquier parte de la imagen.
+- `ar.js`: realidad aumentada. Calcula la posición 3D de cada carta a partir de las esquinas de su QR (IPPE), la sigue suavizada y arma la forma 3D de cada sustancia (VSEPR a partir de las estructuras de Lewis, cristalito para sales como NaCl, fila de iones para las demás).
 - `escena.js`: dibujo animado sobre la cámara (modelo de Bohr de cada elemento, animación de fusión y molécula del compuesto). Con el botón de Lewis (arriba a la derecha) las figuras se dibujan como estructuras de Lewis; la app recuerda la vista elegida.
 - `lewis.js`: estructuras de Lewis. Elementos con sus electrones de valencia; moléculas con enlaces (simple, doble, triple), pares libres y cargas formales; compuestos iónicos con sus iones entre corchetes. Los sólidos de red, aleaciones y moléculas muy grandes muestran una nota en el panel y en la cámara siguen como bolitas.
 - `apariencia.js`: cómo se ve cada sustancia en la vida real (forma, color y descripción), estado a 25 °C, período, grupo y masa molar.
@@ -16,6 +17,17 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
   - Tabla completa: los 118 elementos.
 - `elementos.js`: datos de los 118 elementos.
 - `reacciones.js`: 193 compuestos reales de 56 elementos, la búsqueda, las pistas y la ecuación de formación.
+
+## Realidad aumentada
+
+Con el botón del cubo (arriba a la derecha) cada carta sobre la mesa muestra su átomo o molécula en 3D, parado encima de la carta; si mueves la carta o la cámara, la figura la sigue.
+
+- Juntar dos cartas (que se toquen o casi) combina sus figuras con lo que tengan al lado; si no forman nada, sale el rechazo.
+- Separarlas separa la figura según qué cartas siguen juntas (H₂O → H₂ + O).
+- Mostrar la misma carta otra vez sigue sumando (H + H otra vez = H₂ sobre la carta). Para no sumar por accidente al mover la cámara, cuenta solo si las demás cartas siguieron a la vista.
+- Lo que está en la mesa pero cuya carta no se ve queda en una bandeja abajo.
+- Con Lewis activo, la estructura flota sobre la carta. Tocar, arrastrar y el bote funcionan igual.
+- La pose supone las cartas de `tarjetas.html` (QR de 21 mm abajo a la derecha) sobre una mesa vista desde arriba.
 
 ## Cartas y recetas
 
@@ -40,5 +52,5 @@ Abre `http://localhost:8000`. En el celular la cámara solo funciona con HTTPS (
 
 1. ~~Mesa de elementos escaneados y combinación.~~ Hecho.
 2. ~~Animación del elemento y de la fusión sobre la cámara.~~ Hecho.
-3. Anclar la animación a la posición de la carta en la cámara.
-4. Opcional: AR 3D.
+3. ~~Anclar la animación a la posición de la carta en la cámara.~~ Hecho.
+4. ~~AR 3D.~~ Hecho.

@@ -3,6 +3,8 @@
 // - Compuesto: racimo de átomos enlazados que gira despacio, con su fórmula.
 // - Fusión: los átomos giran en espiral al centro, destello, chispas y aparece el compuesto.
 // - Modo 'lewis': átomos y moléculas como estructuras de Lewis (lewis.js), sin girar.
+// - Realidad aumentada (ar = true): cada figura cuya carta se ve se dibuja en 3D parada sobre la carta
+//   (ar.js calcula la pose); las demás quedan en una bandeja abajo.
 // Necesita que elementos.js y reacciones.js (atomosDe) estén cargados antes.
 
 const DATOS_ELEMENTO = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
@@ -112,6 +114,10 @@ function armarRacimo(formula) {
   return pts;
 }
 
+// Realidad aumentada: tamaño y altura de las figuras sobre la carta, en lados de QR (la carta mide ~2,9)
+const AR_TAM_ATOMO = 1.15, AR_ALTURA_ATOMO = 1.45;
+const AR_TAM_COMPUESTO = 1.4, AR_ALTURA_COMPUESTO = 1.6;
+
 // --- Utilidades de dibujo ---
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const easeOutBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
@@ -186,6 +192,11 @@ class Escena {
     this.w = 0;
     this.h = 0;
     this.modo = 'bolitas'; // o 'lewis'
+    // Realidad aumentada: la página da las anclas de cada figura y cómo es el video
+    this.ar = false;
+    this.anclas = null;      // () => [{ poses, lugar } | null] alineado con las entidades
+    this.datosVideo = null;  // () => { vw, vh, espejo }
+    this.alCuadro = null;    // (dt) => antes de cada cuadro
     this.ahora = performance.now();
     requestAnimationFrame(t => this.cuadro(t));
   }
@@ -363,8 +374,10 @@ class Escena {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  // Hasta 4 por fila; con más cartas se acomodan en varias filas
+  // Hasta 4 por fila; con más cartas se acomodan en varias filas.
+  // En realidad aumentada, lo anclado se queda donde está su carta y el resto va a la bandeja de abajo.
   posiciones(lista = this.entidades) {
+    if (this.ar && lista === this.entidades) return this.posicionesBandeja(lista);
     const n = Math.max(lista.length, 1);
     const cols = Math.min(n, 4);
     const filas = Math.ceil(n / cols);
@@ -384,15 +397,58 @@ class Escena {
     });
   }
 
+  posicionesBandeja(lista) {
+    const libres = lista.filter(e => !e.anclada);
+    const ancho = this.w - 24 - 76; // a la derecha queda el bote de basura
+    const tam = Math.max(16, Math.min(28, ancho / (Math.max(libres.length, 1) * 2.9)));
+    const porFila = Math.max(1, Math.floor(ancho / (tam * 2.9)));
+    const base = this.h - (this.margenAbajo || 0) - tam * 1.9;
+    let k = 0;
+    return lista.map(e => {
+      if (e.anclada) return { x: e.x, y: e.y, tam: e.tam };
+      const fila = Math.floor(k / porFila), col = k % porFila;
+      k++;
+      return { x: 12 + tam * 1.45 + col * tam * 2.9, y: base - fila * tam * 3.1, tam };
+    });
+  }
+
+  // Ancla cada figura a su carta (si se ve): marco 3D, posición en pantalla y tamaño
+  anclar(t) {
+    const anclas = this.ar && this.anclas ? this.anclas() : null;
+    const v = anclas && this.datosVideo ? this.datosVideo() : null;
+    const vista = v && v.vw ? AR.vistaDe(v.vw, v.vh, this.w, this.h, v.espejo) : null;
+    this.entidades.forEach((e, i) => {
+      const a = vista && anclas[i];
+      const arrastrada = this.arrastre && this.arrastre.ent === e && this.arrastre.atomo < 0;
+      const antes = e.anclada;
+      e.marco = null;
+      if (a && !arrastrada) {
+        const m = AR.marco(a.poses, a.lugar, vista);
+        const atomo = e.tipo === 'atomo';
+        const c = AR.proyectar(m, 0, 0, atomo ? AR_ALTURA_ATOMO : AR_ALTURA_COMPUESTO);
+        if (c) {
+          e.marco = m;
+          e.x = c.x; e.y = c.y; e.z = c.z;
+          e.tam = (atomo ? AR_TAM_ATOMO : AR_TAM_COMPUESTO) * c.k;
+        }
+      }
+      e.anclada = !!e.marco;
+      if (e.anclada && !antes) e.llegoAR = t;
+    });
+  }
+
   cuadro(t) {
     const dt = Math.min(0.05, (t - this.ahora) / 1000);
     this.ahora = t;
     this.ajustarTamano();
     this.ctx.clearRect(0, 0, this.w, this.h);
+    if (this.alCuadro) this.alCuadro(dt);
+    this.anclar(t);
 
     // Cada entidad se desliza suave hacia su lugar cuando la escena se reacomoda
     const pos = this.posiciones();
     const suave = 1 - Math.exp(-dt * 10);
+    const dibujos = [];
     this.entidades.forEach((e, i) => {
       const p = pos[i];
       const arrastrada = this.arrastre && this.arrastre.ent === e && this.arrastre.atomo < 0;
@@ -400,6 +456,8 @@ class Escena {
         // La figura completa sigue al dedo
         e.x = this.arrastre.x; e.y = this.arrastre.y;
         if (e.tam === undefined) e.tam = p.tam;
+      } else if (e.anclada) {
+        // Ya la ubicó su carta
       } else if (e.x === undefined) {
         e.x = p.x; e.y = p.y; e.tam = p.tam;
       } else {
@@ -417,11 +475,19 @@ class Escena {
         if (q < 1) dx = Math.sin(q * Math.PI * 6) * 10 * (1 - q);
         else e.sacudida = 0;
       }
-      const escala = easeOutBack(clamp01((t - e.nacio) / 600));
+      let escala = easeOutBack(clamp01((t - e.nacio) / 600));
+      if (e.anclada) escala *= easeOutBack(clamp01((t - e.llegoAR) / 450)); // aparece sobre la carta
       if (arrastrada) return; // se dibuja al final, encima de las demás
-      this.dibujarEntidad(e, e.x + dx, e.y, e.tam, escala);
+      dibujos.push({ e, i, dx, escala, elegida });
+    });
+    // Lo anclado va de lo más lejano a lo más cercano; la bandeja, encima
+    dibujos.sort((a, b) => (a.e.anclada === b.e.anclada ? (a.e.anclada ? b.e.z - a.e.z : a.i - b.i) : a.e.anclada ? -1 : 1));
+    dibujos.forEach(({ e, dx, escala, elegida }) => {
+      if (e.anclada) this.dibujarEntidadAR(e, dx, escala);
+      else this.dibujarEntidad(e, e.x + dx, e.y, e.tam, escala);
       if (elegida) this.dibujarSeleccion(e, t, this.seleccion.atomo);
     });
+    if (this.ar) this.dibujarTituloBandeja(pos);
     // La figura arrastrada va encima, algo más pequeña y transparente para ver el destino
     if (this.arrastre && this.arrastre.atomo < 0) {
       const e = this.arrastre.ent;
@@ -560,6 +626,192 @@ class Escena {
     ent.simbolosPuntos = ent.puntos.map(p => p.s);
     this.etiquetaCompuesto(ent, x, y + Math.max(h / 2 + 6, R * 0.6), tam, escala);
     return true;
+  }
+
+  // --- Realidad aumentada ---
+  dibujarTituloBandeja(pos) {
+    const libres = this.entidades.map((e, i) => (e.anclada || (this.arrastre && this.arrastre.ent === e) ? null : pos[i])).filter(Boolean);
+    if (!libres.length) return;
+    const arriba = Math.min(...libres.map(p => p.y - p.tam * 1.25));
+    const c = this.ctx;
+    c.save();
+    c.font = "600 13px 'Atkinson Hyperlegible', system-ui, sans-serif";
+    c.textAlign = 'left';
+    c.textBaseline = 'bottom';
+    c.shadowColor = 'rgba(0,0,0,0.9)';
+    c.shadowBlur = 4;
+    c.fillStyle = 'rgba(255,255,255,0.8)';
+    c.fillText('En la mesa, sin su carta a la vista', 14, arriba - 4);
+    c.restore();
+  }
+
+  dibujarEntidadAR(e, dx, escala) {
+    const c = this.ctx, m = e.marco;
+    if (escala <= 0.01) return;
+    c.save();
+    if (dx) c.translate(dx, 0);
+    const atomo = e.tipo === 'atomo';
+    this.dibujarBase(m, (atomo ? AR_TAM_ATOMO : AR_TAM_COMPUESTO) * 0.95 * Math.min(1, escala));
+    if (this.modo === 'lewis') {
+      // La estructura de Lewis flota sobre la carta como un cartel, siempre de frente
+      const q = AR.proyectar(m, 0, 0, atomo ? AR_ALTURA_ATOMO : AR_ALTURA_COMPUESTO);
+      this.dibujarEntidad(e, q.x, q.y, (atomo ? 1.5 : 1.4) * q.k, escala);
+    } else if (atomo) this.dibujarAtomoAR(e, m, escala);
+    else this.dibujarCompuestoAR(e, m, escala);
+    c.restore();
+  }
+
+  // Sombra suave y anillo sobre la carta: muestra que la carta se está siguiendo
+  dibujarBase(m, radio) {
+    const c = this.ctx;
+    const o = AR.proyectar(m, 0, 0, 0), px = AR.proyectar(m, radio, 0, 0), py = AR.proyectar(m, 0, radio, 0);
+    if (!o || !px || !py) return;
+    c.save();
+    c.transform(px.x - o.x, px.y - o.y, py.x - o.x, py.y - o.y, o.x, o.y);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, 'rgba(0,0,0,0.45)');
+    g.addColorStop(0.7, 'rgba(0,0,0,0.2)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, 1, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    c.save();
+    c.strokeStyle = 'rgba(127, 209, 255, 0.75)';
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let k = 0; k <= 40; k++) {
+      const a = k / 40 * Math.PI * 2;
+      const q = AR.proyectar(m, radio * Math.cos(a), radio * Math.sin(a), 0);
+      if (!q) { c.restore(); return; }
+      if (k) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
+    }
+    c.stroke();
+    c.restore();
+  }
+
+  // Átomo de Bohr en 3D: capas como anillos inclinados alrededor del núcleo
+  dibujarAtomoAR(ent, m, escala) {
+    const c = this.ctx, el = ent.el;
+    const R = AR_TAM_ATOMO * escala, h = AR_ALTURA_ATOMO;
+    const centro = AR.proyectar(m, 0, 0, h);
+    if (!centro) return;
+    const capas = capasDe(el.n);
+    const color = colorDe(el);
+    const nucleo = R * 0.24;
+    const paso = (R * 0.95 - nucleo * 1.5) / capas.length;
+    const atras = new Path2D(), frente = new Path2D();
+    const electrones = [];
+    capas.forEach((num, i) => {
+      const r = nucleo * 1.5 + paso * (i + 1);
+      const inc = 0.55 + 0.4 * (i % 3);          // inclinación del anillo
+      const rumbo = i * 2.1 + ent.giro * 0.12;    // hacia dónde mira
+      const u = [Math.cos(rumbo), Math.sin(rumbo), 0];
+      const v = [-Math.sin(rumbo) * Math.cos(inc), Math.cos(rumbo) * Math.cos(inc), Math.sin(inc)];
+      const en = th => AR.proyectar(m, r * (u[0] * Math.cos(th) + v[0] * Math.sin(th)), r * (u[1] * Math.cos(th) + v[1] * Math.sin(th)), h + r * v[2] * Math.sin(th));
+      let antes = null;
+      for (let k = 0; k <= 36; k++) {
+        const q = en(k / 36 * Math.PI * 2);
+        if (q && antes) {
+          const camino = (q.z + antes.z) / 2 > centro.z ? atras : frente;
+          camino.moveTo(antes.x, antes.y);
+          camino.lineTo(q.x, q.y);
+        }
+        antes = q;
+      }
+      const sentido = i % 2 ? -1 : 1;
+      const giro = ent.giro * sentido * (1.6 / (i + 1));
+      for (let j = 0; j < num; j++) {
+        const q = en(giro + j * 2 * Math.PI / num);
+        if (q) electrones.push(q);
+      }
+    });
+    const ancho = Math.max(1, R * centro.k * 0.012);
+    const electron = q => {
+      c.beginPath();
+      c.arc(q.x, q.y, Math.max(1.5, Math.min(5, R * 0.035 * q.k)), 0, Math.PI * 2);
+      c.fill();
+    };
+    c.save();
+    c.lineWidth = ancho;
+    c.strokeStyle = 'rgba(255,255,255,0.2)';
+    c.stroke(atras);
+    c.fillStyle = 'rgba(127, 209, 255, 0.55)';
+    electrones.filter(q => q.z > centro.z).forEach(electron);
+    esfera(c, centro.x, centro.y, nucleo * centro.k, color);
+    texto(c, el.s, centro.x, centro.y + 1, nucleo * centro.k * 0.95, textoSobre(color), true, false);
+    c.strokeStyle = 'rgba(255,255,255,0.55)';
+    c.stroke(frente);
+    c.fillStyle = '#7fd1ff';
+    c.shadowColor = '#7fd1ff';
+    c.shadowBlur = 6;
+    electrones.filter(q => q.z <= centro.z).forEach(electron);
+    c.restore();
+    if (escala > 0.6) {
+      const base = AR.proyectar(m, 0, 0, 0);
+      const f = Math.max(13, R * centro.k * 0.2);
+      texto(c, el.nombre, centro.x, Math.max(base ? base.y : 0, centro.y + R * centro.k) + f * 0.9, f, '#ffffff', true);
+    }
+  }
+
+  // Molécula en 3D (bolas y barras) que gira despacio sobre la carta
+  dibujarCompuestoAR(ent, m, escala) {
+    const c = this.ctx;
+    const geo = ent.geo || (ent.geo = AR.geometria3D(ent.r));
+    // Las moléculas chicas (H₂, H₂O) no se inflan hasta el tamaño de las grandes
+    const S = AR_TAM_COMPUESTO * escala * Math.max(0.7, Math.min(1, geo.extension / 1.8)), h = AR_ALTURA_COMPUESTO;
+    const a = ent.giro * 0.35, co = Math.cos(a), si = Math.sin(a);
+    const pr = geo.atomos.map(at => {
+      const [x, y, z] = at.p;
+      const q = AR.proyectar(m, (x * co - y * si) * S, (x * si + y * co) * S, h + z * S);
+      return q && { ...q, r: at.r * S * q.k, at };
+    });
+    if (pr.some(q => !q)) return;
+    ent.puntos = pr.map(q => ({ x: q.x, y: q.y, r: q.r }));
+    ent.simbolosPuntos = geo.atomos.map(at => at.s);
+    const oculto = ent.oculto === undefined ? -1 : ent.oculto;
+
+    const piezas = [];
+    geo.enlaces.forEach(e => {
+      if (e.a === oculto || e.b === oculto) return;
+      piezas.push({ z: (pr[e.a].z + pr[e.b].z) / 2, enlace: e });
+    });
+    pr.forEach((q, i) => { if (i !== oculto) piezas.push({ z: q.z, atomo: i }); });
+    piezas.sort((p, q) => q.z - p.z);
+
+    c.save();
+    c.lineCap = 'round';
+    piezas.forEach(p => {
+      if (p.enlace) {
+        const A = pr[p.enlace.a], B = pr[p.enlace.b];
+        const w = Math.max(2, 0.06 * S * (A.k + B.k) / 2);
+        const dx = B.x - A.x, dy = B.y - A.y, n = Math.hypot(dx, dy) || 1;
+        const nx = -dy / n, ny = dx / n;
+        const orden = p.enlace.orden;
+        const offs = orden === 1 ? [0] : orden === 2 ? [-0.75, 0.75] : [-1.3, 0, 1.3];
+        const ancho = orden === 1 ? w : w * 0.6;
+        offs.forEach(o => {
+          const ox = nx * o * w, oy = ny * o * w;
+          c.strokeStyle = 'rgba(0,0,0,0.5)';
+          c.lineWidth = ancho + 2;
+          c.beginPath(); c.moveTo(A.x + ox, A.y + oy); c.lineTo(B.x + ox, B.y + oy); c.stroke();
+          c.strokeStyle = '#dfe6ec';
+          c.lineWidth = ancho;
+          c.beginPath(); c.moveTo(A.x + ox, A.y + oy); c.lineTo(B.x + ox, B.y + oy); c.stroke();
+        });
+      } else {
+        const q = pr[p.atomo];
+        esfera(c, q.x, q.y, q.r, q.at.color);
+        if (q.r > 10) texto(c, q.at.s, q.x, q.y + 1, q.r * 0.75, textoSobre(q.at.color), true, false);
+      }
+    });
+    c.restore();
+
+    const base = AR.proyectar(m, 0, 0, 0);
+    const abajo = Math.max(...pr.map(q => q.y + q.r));
+    const k = pr[0].k;
+    this.etiquetaCompuesto(ent, base ? base.x : pr[0].x, Math.max(abajo + 4, base ? base.y : 0), AR_TAM_COMPUESTO * k * 0.85, escala);
   }
 
   dibujarFusion(t, dt) {
