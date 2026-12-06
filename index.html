@@ -52,6 +52,13 @@
     border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(12, 20, 28, 0.6); color: #fff; font-size: 14px;
   }
   .accion:disabled { opacity: 0.4; cursor: default; }
+  .accion.icono[aria-pressed="true"] { background: var(--reactivo); border-color: var(--reactivo); color: #10161c; }
+  @media (max-width: 480px) {
+    .acciones { gap: 8px; right: 10px; }
+    .accion.icono { width: 44px; height: 44px; }
+    .accion.icono svg { width: 23px; height: 23px; }
+    .marca { font-size: 18px; left: 14px; top: 20px; }
+  }
   .marca { position: absolute; top: 14px; left: 18px; z-index: 6; margin: 0; font-family: var(--tabla); font-weight: 600; font-size: 22px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
   .abajo { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
   #estado, #aviso {
@@ -111,6 +118,11 @@
   .vista canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; }
   .vista figcaption { margin-top: 8px; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
   .vista .aprox { font-size: 13px; color: var(--tinta-suave); white-space: nowrap; }
+
+  /* Estructura de Lewis */
+  .lewis canvas { display: block; width: 100%; height: 160px; border-radius: 8px; background: var(--pizarra-alta); }
+  .lewis canvas[hidden] { display: none; }
+  .lewis .ayuda { max-width: 52ch; }
 
   /* Datos */
   .datos { display: grid; grid-template-columns: auto 1fr; margin: 0; border-top: 1px solid var(--linea); }
@@ -179,6 +191,15 @@
           <path d="M6.1 18.5l2.1-2.1"/><path d="M7.9 20l1.6-2.4"/><path d="M4.6 16.6l2.4-1.6"/>
         </svg>
       </button>
+      <button id="modo-lewis" class="accion icono" type="button" aria-pressed="false" aria-label="Ver estructuras de Lewis" title="Ver estructuras de Lewis">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <text x="12" y="16.6" text-anchor="middle" font-size="13" font-weight="700" font-family="'Barlow Condensed', 'Arial Narrow', sans-serif">O</text>
+          <circle cx="10.3" cy="3.6" r="1.25"/><circle cx="13.7" cy="3.6" r="1.25"/>
+          <circle cx="10.3" cy="20.6" r="1.25"/><circle cx="13.7" cy="20.6" r="1.25"/>
+          <circle cx="3.6" cy="10.5" r="1.25"/><circle cx="3.6" cy="13.9" r="1.25"/>
+          <circle cx="20.4" cy="10.5" r="1.25"/><circle cx="20.4" cy="13.9" r="1.25"/>
+        </svg>
+      </button>
     </div>
     <button id="basura" class="basura" type="button" aria-label="Quitar lo seleccionado" title="Quitar lo seleccionado" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -213,6 +234,11 @@
         <figcaption><span id="aspecto"></span><span class="aprox">Ilustración aproximada</span></figcaption>
       </figure>
       <dl id="datos" class="datos"></dl>
+      <section class="lewis">
+        <h2>Estructura de Lewis</h2>
+        <canvas id="lewis" aria-hidden="true"></canvas>
+        <p id="lewis-nota" class="ayuda"></p>
+      </section>
       <div id="extra"></div>
     </article>
 
@@ -226,12 +252,13 @@
   </aside>
 </div>
 
-<script src="elementos.js?v=20"></script>
-<script src="reacciones.js?v=20"></script>
-<script src="escena.js?v=20"></script>
-<script src="apariencia.js?v=20"></script>
-<script src="vista.js?v=20"></script>
-<script src="lector.js?v=20"></script>
+<script src="elementos.js?v=21"></script>
+<script src="reacciones.js?v=21"></script>
+<script src="escena.js?v=21"></script>
+<script src="apariencia.js?v=21"></script>
+<script src="vista.js?v=21"></script>
+<script src="lewis.js?v=21"></script>
+<script src="lector.js?v=21"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -414,6 +441,50 @@
 
   function titulo(texto) { return crear('h2', '', texto); }
 
+  // --- Estructura de Lewis en el panel ---
+  let lewisActual = null;
+
+  function mostrarLewis(est, nota) {
+    lewisActual = est && est.tipo !== 'nota' ? est : null;
+    $('lewis').hidden = !lewisActual;
+    $('lewis-nota').textContent = est && est.tipo === 'nota' ? est.texto : nota;
+    requestAnimationFrame(pintarLewisPanel);
+  }
+
+  function pintarLewisPanel() {
+    const cv = $('lewis');
+    if (!lewisActual || !cv.offsetParent) return;
+    const ancho = cv.clientWidth, medida = Lewis.tamano(lewisActual);
+    const u = Math.min((ancho - 28) / medida.w, 46);
+    const alto = Math.max(110, Math.min(300, medida.h * u + 28));
+    cv.style.height = alto + 'px';
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(ancho * dpr);
+    cv.height = Math.round(alto * dpr);
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, ancho, alto);
+    Lewis.dibujar(ctx, lewisActual, { x: 14, y: 14, w: ancho - 28, h: alto - 28 }, { uMax: 46, color: '#e6edf2', acento: '#ffd166' });
+  }
+
+  window.addEventListener('resize', () => requestAnimationFrame(pintarLewisPanel));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(pintarLewisPanel);
+
+  function notaLewisElemento(e, est) {
+    if (est.electrones === null) return 'Los metales de transición, lantánidos y actínidos no se suelen dibujar con puntos de Lewis: solo se escribe su símbolo.';
+    return 'Cada punto es un electrón de valencia, los de la capa de afuera. ' + e.nombre + ' tiene ' + est.electrones + '.';
+  }
+
+  function notaLewisCompuesto(est) {
+    if (est.tipo === 'ionico') {
+      return 'Es un compuesto iónico: unos átomos ceden electrones y otros los reciben, y quedan como iones con carga (en amarillo). ' +
+        'Los corchetes encierran cada ion con sus electrones.';
+    }
+    const cargas = est.atomos.some(a => a.carga);
+    return 'Cada línea es un par de electrones compartido (un enlace; doble o triple si hay varias). Los puntos son electrones que no se comparten.' +
+      (cargas ? ' Los signos en amarillo son cargas formales.' : '');
+  }
+
   function botonCompuesto(c) {
     const b = crear('button', 'enlace');
     b.type = 'button';
@@ -439,6 +510,9 @@
 
     vista.mostrar(ap, e.s);
     $('aspecto').textContent = ap.descripcion;
+
+    const lewis = Lewis.elemento(e);
+    mostrarLewis(lewis, notaLewisElemento(e, lewis));
 
     pintarDatos([
       ['Número atómico', String(e.n)],
@@ -487,6 +561,9 @@
     ];
     if (cartas) filas.push(['Cartas en la mesa', textoConteo(conteoDe(cartas))]);
     pintarDatos(filas);
+
+    const lewis = Lewis.de(r);
+    mostrarLewis(lewis, lewis.tipo === 'nota' ? '' : notaLewisCompuesto(lewis));
 
     const extra = $('extra');
     extra.replaceChildren();
@@ -696,10 +773,17 @@
   let seleccionAtomo = -1; // índice del átomo dentro del compuesto, o -1 si es la figura completa
 
   // Carta de la mesa que corresponde al átomo k del dibujo de un compuesto
+  // (en la vista de Lewis el orden de los átomos es el del dibujo de Lewis)
+  function simbolosDibujo(ent) {
+    return ent.simbolosPuntos || ent.atomos.map(a => a.s);
+  }
+
   function cartaDeAtomo(g, ent, k) {
-    const s = ent.atomos[k].s;
-    const orden = ent.atomos.slice(0, k).filter(a => a.s === s).length;
-    return g.filter(id => simboloDe(id) === s)[orden];
+    const simbolos = simbolosDibujo(ent);
+    const s = simbolos[k];
+    const orden = simbolos.slice(0, k).filter(x => x === s).length;
+    const mismas = g.filter(id => simboloDe(id) === s);
+    return mismas[orden] || mismas[0];
   }
 
   function seleccionar(toque) {
@@ -722,7 +806,7 @@
         'Para separar un átomo, toca ese átomo y arrástralo fuera de la molécula.';
       mostrarCompuesto(buscarCompuesto(conteoDe(g)), g);
     } else {
-      const sim = e.atomos[seleccionAtomo].s;
+      const sim = simbolosDibujo(e)[seleccionAtomo];
       texto.textContent = 'Seleccionaste ' + sim + ' de ' + nombreGrupo(g) + '. Para separarlo, arrástralo lejos de la molécula. ' +
         'Para quitarlo, arrástralo al bote de basura o toca el bote.';
       mostrarElemento(porSimbolo[sim]);
@@ -1076,6 +1160,25 @@
     try { localStorage.setItem('quimica.camara', otra); } catch (e) { /* sin almacenamiento */ }
     arrancar(otra);
   });
+
+  // Vista de las figuras en la cámara: bolitas o estructuras de Lewis
+  function ponerModo(modo) {
+    escena.modo = modo;
+    const boton = $('modo-lewis');
+    const titulo = modo === 'lewis' ? 'Ver como bolitas' : 'Ver estructuras de Lewis';
+    boton.setAttribute('aria-pressed', modo === 'lewis' ? 'true' : 'false');
+    boton.setAttribute('aria-label', titulo);
+    boton.title = titulo;
+  }
+
+  $('modo-lewis').addEventListener('click', () => {
+    const modo = escena.modo === 'lewis' ? 'bolitas' : 'lewis';
+    deseleccionar(); // los átomos cambian de lugar al cambiar de vista
+    ponerModo(modo);
+    try { localStorage.setItem('quimica.modo', modo); } catch (e) { /* sin almacenamiento */ }
+  });
+
+  try { ponerModo(localStorage.getItem('quimica.modo') === 'lewis' ? 'lewis' : 'bolitas'); } catch (e) { ponerModo('bolitas'); }
 
   let camaraInicial = 'environment';
   try { camaraInicial = localStorage.getItem('quimica.camara') || 'environment'; } catch (e) { /* sin almacenamiento */ }

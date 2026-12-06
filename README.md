@@ -6,7 +6,8 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 
 - `index.html`: la app. En horizontal, la cámara ocupa la izquierda y la información la derecha; en vertical, la cámara va arriba. Cada carta nueva aparece como átomo animado sobre la cámara y, si lo que hay en la mesa forma un compuesto, se fusiona solo.
 - `lector.js`: cámara y lectura de QR. Usa el lector nativo del navegador si existe y, si no, jsQR. Lee el cuadro completo de la cámara, así que la carta puede estar en cualquier parte de la imagen.
-- `escena.js`: dibujo animado sobre la cámara (modelo de Bohr de cada elemento, animación de fusión y molécula del compuesto).
+- `escena.js`: dibujo animado sobre la cámara (modelo de Bohr de cada elemento, animación de fusión y molécula del compuesto). Con el botón de Lewis (arriba a la derecha) las figuras se dibujan como estructuras de Lewis; la app recuerda la vista elegida.
+- `lewis.js`: estructuras de Lewis. Elementos con sus electrones de valencia; moléculas con enlaces (simple, doble, triple), pares libres y cargas formales; compuestos iónicos con sus iones entre corchetes. Los sólidos de red, aleaciones y moléculas muy grandes muestran una nota en el panel y en la cámara siguen como bolitas.
 - `apariencia.js`: cómo se ve cada sustancia en la vida real (forma, color y descripción), estado a 25 °C, período, grupo y masa molar.
 - `vista.js`: ilustración animada de "así se ve": líquido en vaso de precipitados, gas en matraz, polvo, cristales, cubos, metal, roca o mineral, y mercurio.
 - `tarjetas.html`: genera las cartas imprimibles, una por elemento (nombre en grande + QR pequeño en la esquina). Mazos:

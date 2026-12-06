@@ -2,6 +2,7 @@
 // - Átomo: modelo de Bohr (núcleo + electrones girando en sus capas).
 // - Compuesto: racimo de átomos enlazados que gira despacio, con su fórmula.
 // - Fusión: los átomos giran en espiral al centro, destello, chispas y aparece el compuesto.
+// - Modo 'lewis': átomos y moléculas como estructuras de Lewis (lewis.js), sin girar.
 // Necesita que elementos.js y reacciones.js (atomosDe) estén cargados antes.
 
 const DATOS_ELEMENTO = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
@@ -153,6 +154,17 @@ function halo(c, x, y, r) {
   c.fill();
 }
 
+// Fondo oscuro redondeado para que las estructuras de Lewis se lean sobre la cámara
+function fondoLewis(c, x, y, w, h) {
+  c.save();
+  c.fillStyle = 'rgba(15, 23, 31, 0.72)';
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, Math.min(16, w / 4, h / 4));
+  else c.rect(x, y, w, h);
+  c.fill();
+  c.restore();
+}
+
 function texto(c, s, x, y, tam, color, negrita, sombra = true) {
   c.font = (negrita ? '700 ' : '600 ') + Math.round(tam) + "px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif";
   c.textAlign = 'center';
@@ -173,6 +185,7 @@ class Escena {
     this.particulas = [];
     this.w = 0;
     this.h = 0;
+    this.modo = 'bolitas'; // o 'lewis'
     this.ahora = performance.now();
     requestAnimationFrame(t => this.cuadro(t));
   }
@@ -241,7 +254,8 @@ class Escena {
     const c = this.ctx, a = this.arrastre, e = a.ent;
     const p0 = e.puntos && e.puntos[a.atomo];
     if (!p0) return;
-    const atomo = e.atomos[a.atomo];
+    const s = (e.simbolosPuntos || e.atomos.map(q => q.s))[a.atomo];
+    const color = colorDe(DATOS_ELEMENTO[s]);
     if (Math.hypot(a.x - p0.x, a.y - p0.y) < this.despegue) {
       c.save();
       c.strokeStyle = 'rgba(255,255,255,0.7)';
@@ -253,8 +267,14 @@ class Escena {
       c.stroke();
       c.restore();
     }
-    esfera(c, a.x, a.y, p0.r, atomo.color);
-    if (p0.r > 9) texto(c, atomo.s, a.x, a.y + 1, p0.r * 0.8, textoSobre(atomo.color), true, false);
+    if (this.modo === 'lewis') {
+      const u = Math.max(28, p0.r / 0.38);
+      fondoLewis(c, a.x - u * 0.8, a.y - u * 0.8, u * 1.6, u * 1.6);
+      Lewis.dibujar(c, Lewis.elemento(DATOS_ELEMENTO[s]), { x: a.x - u * 0.8, y: a.y - u * 0.8, w: u * 1.6, h: u * 1.6 }, { uMax: u });
+      return;
+    }
+    esfera(c, a.x, a.y, p0.r, color);
+    if (p0.r > 9) texto(c, s, a.x, a.y + 1, p0.r * 0.8, textoSobre(color), true, false);
   }
 
   // Anillo sobre la figura de destino: verde si se puede combinar, rojo si no
@@ -429,6 +449,14 @@ class Escena {
     const el = ent.el;
     const R = tam * escala;
     if (R <= 0.5) return;
+    if (this.modo === 'lewis') {
+      // Símbolo con sus electrones de valencia como puntos
+      const lado = R * 1.3;
+      fondoLewis(c, x - lado / 2, y - lado / 2, lado, lado);
+      Lewis.dibujar(c, Lewis.elemento(el), { x: x - lado / 2, y: y - lado / 2, w: lado, h: lado }, { uMax: lado / 1.6 });
+      if (escala > 0.6) texto(c, el.nombre, x, y + lado / 2 + Math.max(12, tam * 0.17), Math.max(12, tam * 0.17), '#ffffff', true);
+      return;
+    }
     const capas = capasDe(el.n);
     const color = colorDe(el);
     const nucleo = R * 0.2;
@@ -466,6 +494,7 @@ class Escena {
 
   dibujarCompuesto(ent, x, y, tam, escala) {
     const c = this.ctx;
+    if (this.modo === 'lewis' && this.dibujarLewis(ent, x, y, tam, escala)) return;
     const R = tam * escala * (1 + 0.025 * Math.sin(this.ahora / 400));
     if (R <= 0.5) return;
     const a = ent.giro * 0.35;
@@ -477,6 +506,7 @@ class Escena {
     }));
     // Posición de cada átomo en pantalla, para poder tocarlos
     ent.puntos = pts.map(p => ({ x: p.px, y: p.py, r: p.r * R }));
+    ent.simbolosPuntos = null;
 
     halo(c, x, y, R * 1.3);
 
@@ -499,12 +529,37 @@ class Escena {
       if (r > 9) texto(c, p.s, p.px, p.py + 1, r * 0.8, textoSobre(p.color), true, false);
     });
 
-    if (escala > 0.6) {
-      const fF = Math.max(20, tam * 0.32);
-      const fN = Math.max(12, tam * 0.15);
-      texto(c, ent.r.formula, x, y + R + fF * 0.85, fF, '#ffd166', true);
-      texto(c, ent.r.nombre, x, y + R + fF * 1.6 + fN * 0.6, fN, '#ffffff', true);
-    }
+    this.etiquetaCompuesto(ent, x, y + R, tam, escala);
+  }
+
+  etiquetaCompuesto(ent, x, y, tam, escala) {
+    if (escala <= 0.6) return;
+    const fF = Math.max(20, tam * 0.32);
+    const fN = Math.max(12, tam * 0.15);
+    texto(this.ctx, ent.r.formula, x, y + fF * 0.85, fF, '#ffd166', true);
+    texto(this.ctx, ent.r.nombre, x, y + fF * 1.6 + fN * 0.6, fN, '#ffffff', true);
+  }
+
+  // Estructura de Lewis del compuesto, quieta y sobre un fondo oscuro.
+  // Devuelve false si no tiene (sólidos de red, aleaciones…) y entonces se dibuja con bolitas.
+  dibujarLewis(ent, x, y, tam, escala) {
+    if (!ent.lewis) ent.lewis = Lewis.de(ent.r);
+    const medida = Lewis.tamano(ent.lewis);
+    if (!medida) return false;
+    const c = this.ctx;
+    const R = tam * escala;
+    if (R <= 0.5) return true;
+    // Cabe en un rectángulo de 2.3R × 2.1R (y dentro de la pantalla), sin letras más grandes que en el modelo de bolitas
+    const u = Math.min(2.3 * R / medida.w, 2.1 * R / medida.h, (this.w - 24) / medida.w, R * 0.5);
+    const w = medida.w * u, h = medida.h * u;
+    const cx = Math.max(12 + w / 2, Math.min(this.w - 12 - w / 2, x));
+    const caja = { x: cx - w / 2, y: y - h / 2, w, h };
+    fondoLewis(c, caja.x - 8, caja.y - 6, w + 16, h + 12);
+    const oculto = ent.oculto === undefined ? -1 : ent.oculto;
+    ent.puntos = Lewis.dibujar(c, ent.lewis, caja, { uMax: u, oculto });
+    ent.simbolosPuntos = ent.puntos.map(p => p.s);
+    this.etiquetaCompuesto(ent, x, y + Math.max(h / 2 + 6, R * 0.6), tam, escala);
+    return true;
   }
 
   dibujarFusion(t, dt) {
