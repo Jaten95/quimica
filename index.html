@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabla periódica QR</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
+  header { padding: 12px; text-align: center; font-weight: 600; font-size: 18px; }
+  #lector { width: 100%; max-width: 420px; margin: 0 auto; }
+  #estado { text-align: center; font-size: 14px; color: #bbb; padding: 10px; }
+  #ficha { display: none; max-width: 420px; margin: 12px auto; padding: 16px; border-radius: 12px; background: #1e1e1e; }
+  .numero { font-size: 14px; color: #aaa; }
+  .simbolo { font-size: 72px; font-weight: 700; line-height: 1; color: #7fd1ff; }
+  .nombre { font-size: 26px; margin: 8px 0; }
+  .dato { font-size: 15px; margin: 4px 0; }
+  button { width: 100%; padding: 12px; font-size: 16px; margin-top: 12px; border: 0; border-radius: 8px; background: #3a7bd5; color: #fff; }
+</style>
+</head>
+<body>
+<header>Escanea una carta</header>
+<div id="lector"></div>
+<div id="estado">Apunta la cámara al QR de la carta</div>
+
+<div id="ficha">
+  <div class="numero" id="f-num"></div>
+  <div class="simbolo" id="f-sim"></div>
+  <div class="nombre" id="f-nombre"></div>
+  <div class="dato">Masa atómica: <span id="f-masa"></span></div>
+  <div class="dato">Categoría: <span id="f-cat"></span></div>
+  <button id="otra">Escanear otra</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="elementos.js"></script>
+<script>
+  const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
+  const estado = document.getElementById('estado');
+  const ficha = document.getElementById('ficha');
+  let escaner = null;
+  let leyendo = true;
+
+  function mostrarFicha(el) {
+    document.getElementById('f-num').textContent = 'Número atómico ' + el.n;
+    document.getElementById('f-sim').textContent = el.s;
+    document.getElementById('f-nombre').textContent = el.nombre;
+    document.getElementById('f-masa').textContent = el.masa;
+    document.getElementById('f-cat').textContent = el.categoria;
+    ficha.style.display = 'block';
+    estado.textContent = '';
+  }
+
+  function onLectura(texto) {
+    if (!leyendo) return;
+    const el = porSimbolo[texto.trim()];
+    if (!el) {
+      estado.textContent = 'QR no reconocido: "' + texto + '"';
+      return;
+    }
+    leyendo = false;
+    escaner.pause(true);
+    mostrarFicha(el);
+  }
+
+  document.getElementById('otra').addEventListener('click', () => {
+    ficha.style.display = 'none';
+    estado.textContent = 'Apunta la cámara al QR de la carta';
+    leyendo = true;
+    escaner.resume();
+  });
+
+  escaner = new Html5Qrcode('lector');
+  escaner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: 250 },
+    onLectura,
+    () => {} // errores por cuadro sin QR: se ignoran
+  ).catch(err => {
+    estado.textContent = 'No se pudo abrir la cámara. Revisa los permisos y que la página use HTTPS. (' + err + ')';
+  });
+</script>
+</body>
+</html>

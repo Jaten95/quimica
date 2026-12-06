@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Tarjetas de elementos</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  body { font-family: system-ui, sans-serif; margin: 0; color: #000; }
+  .controles { padding: 12px; }
+  .controles button { padding: 10px 16px; font-size: 15px; }
+  .hoja { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+  .tarjeta { position: relative; height: 60mm; box-sizing: border-box; padding: 4mm; border: 1px solid #444; border-radius: 3mm; break-inside: avoid; }
+  .tarjeta .n { font-size: 10pt; }
+  .tarjeta .sim { font-size: 34pt; font-weight: 700; line-height: 1; }
+  .tarjeta .nombre { font-size: 13pt; font-weight: 600; margin-top: 2mm; }
+  .tarjeta .masa { font-size: 9pt; color: #333; margin-top: 1mm; }
+  .tarjeta .qr { position: absolute; right: 3mm; bottom: 3mm; }
+  @media print { .controles { display: none; } }
+</style>
+</head>
+<body>
+<div class="controles">
+  <button onclick="window.print()">Imprimir</button>
+</div>
+<div class="hoja" id="hoja"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="elementos.js"></script>
+<script>
+  const hoja = document.getElementById('hoja');
+  ELEMENTOS.forEach(e => {
+    const t = document.createElement('div');
+    t.className = 'tarjeta';
+
+    const n = document.createElement('div');
+    n.className = 'n';
+    n.textContent = e.n;
+
+    const sim = document.createElement('div');
+    sim.className = 'sim';
+    sim.textContent = e.s;
+
+    const nombre = document.createElement('div');
+    nombre.className = 'nombre';
+    nombre.textContent = e.nombre;
+
+    const masa = document.createElement('div');
+    masa.className = 'masa';
+    masa.textContent = e.masa + ' · ' + e.categoria;
+
+    const qr = document.createElement('div');
+    qr.className = 'qr';
+
+    t.append(n, sim, nombre, masa, qr);
+    hoja.appendChild(t);
+
+    // El QR contiene solo el símbolo; la app busca la ficha en elementos.js
+    new QRCode(qr, { text: e.s, width: 80, height: 80, correctLevel: QRCode.CorrectLevel.M });
+  });
+</script>
+</body>
+</html>
