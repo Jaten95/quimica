@@ -53,6 +53,7 @@
     <div class="numero" id="r-elementos"></div>
     <div class="formula" id="r-formula"></div>
     <div class="nombre" id="r-nombre"></div>
+    <div class="numero">Formación a partir de sus elementos</div>
     <div class="ecuacion" id="r-ecuacion"></div>
     <div class="dato" id="r-info"></div>
     <ul class="tambien" id="r-tambien"></ul>
@@ -69,9 +70,9 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="elementos.js?v=5"></script>
-<script src="reacciones.js?v=5"></script>
-<script src="escena.js?v=5"></script>
+<script src="elementos.js?v=6"></script>
+<script src="reacciones.js?v=6"></script>
+<script src="escena.js?v=6"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -121,7 +122,7 @@
       const cartas = indices.flatMap(i => lista[i]);
       const r = buscarCompuesto(conteoDe(cartas));
       if (!r) continue;
-      const puntos = cartas.length * 2 + (r.exacta ? 1 : 0);
+      const puntos = cartas.length;
       if (!mejor || puntos > mejor.puntos) mejor = { r, indices, cartas, puntos };
     }
     return mejor;
@@ -246,12 +247,11 @@
     $('r-elementos').textContent = 'Cartas: ' + textoConteo(conteoDe(cartas));
     $('r-formula').textContent = r.formula;
     $('r-nombre').textContent = r.nombre + (r.comun ? ' (' + r.comun + ')' : '');
-    $('r-ecuacion').textContent = r.ecuacion || '';
-    $('r-ecuacion').style.display = r.ecuacion ? 'block' : 'none';
+    $('r-ecuacion').textContent = ecuacionDe(r);
     $('r-info').textContent = r.info;
     const lista = $('r-tambien');
     lista.replaceChildren();
-    otrasCantidades(r).forEach(o => {
+    otrasCantidades(r).slice(0, 4).forEach(o => {
       const li = document.createElement('li');
       li.textContent = 'Con ' + textoConteo(o.receta) + ': ' + o.formula + ' · ' + o.nombre;
       lista.appendChild(li);

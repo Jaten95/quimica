@@ -21,40 +21,55 @@
 </head>
 <body>
 <div class="controles">
-  <select id="modo">
-    <option value="mazo">Mazo para combinar (con copias)</option>
-    <option value="tabla">Tabla completa (1 de cada)</option>
-  </select>
+  <select id="modo"></select>
   <span id="total"></span>
   <button onclick="window.print()">Imprimir</button>
 </div>
 <div class="hoja" id="hoja"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="elementos.js?v=5"></script>
-<script src="reacciones.js?v=5"></script>
+<script src="elementos.js?v=6"></script>
+<script src="reacciones.js?v=6"></script>
 <script>
-  // Mazo para combinar: solo los elementos que aparecen en algún compuesto,
-  // con tantas copias como pida la receta que más necesita de ese elemento.
-  function mazoParaCombinar() {
+  // Mazos: cada uno junta los compuestos de hasta cierto número de átomos (y, si aplica, solo
+  // de ciertos elementos) e imprime tantas copias de cada elemento como pida la receta que más necesita.
+  const ESENCIALES = ['H', 'C', 'N', 'O', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'K', 'Ca', 'Fe', 'Cu', 'Zn'];
+  const MAZOS = [
+    { id: 'esencial', nombre: 'Mazo esencial (elementos comunes, hasta 6 átomos)', max: 6, elementos: ESENCIALES },
+    { id: 'basico', nombre: 'Mazo básico (hasta 4 átomos)', max: 4 },
+    { id: 'medio', nombre: 'Mazo medio (hasta 6 átomos)', max: 6 },
+    { id: 'completo', nombre: 'Mazo completo (hasta 12 átomos)', max: 12 },
+    { id: 'tabla', nombre: 'Tabla completa (1 de cada elemento)' }
+  ];
+
+  function compuestosDe(mazo) {
+    return COMPUESTOS.filter(c => c.cartas <= mazo.max &&
+      (!mazo.elementos || Object.keys(c.receta).every(s => mazo.elementos.includes(s))));
+  }
+
+  function cartasDe(mazo) {
+    if (mazo.id === 'tabla') return ELEMENTOS.map(e => ({ el: e, copia: 1, de: 1 }));
     const copias = {};
-    COMPUESTOS.forEach(c => {
-      for (const s in c.receta) {
-        const k = c.exacta ? c.receta[s] : 1;
-        copias[s] = Math.max(copias[s] || 0, k);
-      }
+    compuestosDe(mazo).forEach(c => {
+      for (const s in c.receta) copias[s] = Math.max(copias[s] || 0, c.receta[s]);
     });
     return ELEMENTOS.filter(e => copias[e.s])
       .flatMap(e => Array.from({ length: copias[e.s] }, (_, i) => ({ el: e, copia: i + 1, de: copias[e.s] })));
   }
 
-  function tablaCompleta() {
-    return ELEMENTOS.map(e => ({ el: e, copia: 1, de: 1 }));
-  }
+  const selector = document.getElementById('modo');
+  MAZOS.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m.id;
+    o.textContent = m.nombre;
+    selector.appendChild(o);
+  });
 
   function pintar() {
-    const cartas = document.getElementById('modo').value === 'mazo' ? mazoParaCombinar() : tablaCompleta();
-    document.getElementById('total').textContent = cartas.length + ' cartas';
+    const mazo = MAZOS.find(m => m.id === selector.value);
+    const cartas = cartasDe(mazo);
+    document.getElementById('total').textContent = cartas.length + ' cartas' +
+      (mazo.id === 'tabla' ? '' : ' · forman ' + compuestosDe(mazo).length + ' compuestos');
     const hoja = document.getElementById('hoja');
     hoja.replaceChildren();
 

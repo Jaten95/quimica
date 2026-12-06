@@ -61,14 +61,20 @@ function radioRelativo(s) {
 
 function armarRacimo(formula) {
   const cuenta = atomosDe(formula);
-  // Al centro va el elemento que menos se repite (y el más pesado si empatan)
-  const orden = Object.entries(cuenta)
-    .sort((a, b) => a[1] - b[1] || DATOS_ELEMENTO[b[0]].n - DATOS_ELEMENTO[a[0]].n);
+  // Al centro va el elemento que menos se repite. Si empatan, un no metal (C en CaCO₃, S en CuSO₄,
+  // N en NH₄Cl, O en NaOH); entre metales, el más pesado (Mn en KMnO₄).
+  const NO_METALES = ['no metal', 'halógeno', 'metaloide', 'gas noble'];
+  const esNoMetal = s => (s !== 'H' && NO_METALES.includes(DATOS_ELEMENTO[s].categoria)) ? 1 : 0;
+  const z = s => DATOS_ELEMENTO[s].n;
+  const orden = Object.entries(cuenta).sort((a, b) =>
+    a[1] - b[1] ||
+    esNoMetal(b[0]) - esNoMetal(a[0]) ||
+    (esNoMetal(a[0]) ? z(a[0]) - z(b[0]) : z(b[0]) - z(a[0])));
   const lista = [];
   orden.forEach(([s, k]) => { for (let j = 0; j < k; j++) lista.push(s); });
 
   const externos = lista.length - 1;
-  const doblado = externos === 2 && ['O', 'S', 'N'].includes(lista[0]); // H₂O, H₂S, SO₂, NO₂
+  const doblado = externos === 2 && ['O', 'S', 'N', 'Cl'].includes(lista[0]); // H₂O, H₂S, SO₂, NO₂, ClO₂
   const pts = lista.map((s, i) => {
     let x = 0, y = 0;
     if (i > 0) {
