@@ -30,6 +30,17 @@
   :focus-visible { outline: 3px solid var(--llama); outline-offset: 3px; }
 
   main { width: min(920px, 100%); }
+  .encabezado { position: relative; padding-right: 110px; }
+  .encabezado .buho { left: auto; right: 0; bottom: -8px; }
+  .encabezado .buho-globo { left: auto; right: 100px; bottom: 70px; transform-origin: right bottom; }
+  .encabezado .buho-globo::before { left: auto; right: -7px; border-left: 7px solid #fffaf0; border-right: 0; }
+  /* En el celular, Bubo va arriba del título con su globo al lado */
+  @media (max-width: 560px) {
+    .encabezado { padding: 100px 0 0; }
+    .encabezado .buho { left: 0; right: auto; top: 0; bottom: auto; }
+    .encabezado .buho-globo { left: 76px; right: auto; bottom: 34px; transform-origin: left bottom; }
+    .encabezado .buho-globo::before { left: -7px; right: auto; border-right: 7px solid #fffaf0; border-left: 0; }
+  }
   .sub { margin: 0; color: var(--tinta-suave); font-size: 15px; }
   h1 { font-family: var(--tabla); font-weight: 700; font-size: clamp(40px, 7vw, 64px); line-height: 1; margin: 4px 0 26px; }
 
@@ -61,8 +72,10 @@
 </head>
 <body>
 <main>
-  <p class="sub">Cartas QR para aprender</p>
-  <h1>¿Qué quieres usar?</h1>
+  <div class="encabezado" id="encabezado">
+    <p class="sub">Cartas QR para aprender</p>
+    <h1>¿Qué quieres usar?</h1>
+  </div>
 
   <div class="opciones">
     <a class="opcion quimica" href="quimica.html">
@@ -100,5 +113,14 @@
 
   <p class="cartas">Cartas para imprimir: <a href="tarjetas.html">química</a> · <a href="tarjetas-celula.html">célula</a></p>
 </main>
+<script src="buho.js?v=27"></script>
+<script>
+  // Bubo saluda al entrar
+  const buho = new Buho(document.getElementById('encabezado'), {
+    clase: window.matchMedia('(max-width: 560px)').matches ? 'chico' : '',
+    alTocar: () => unaDe(['Química: junta elementos y forma compuestos.', 'Biología: arma una célula con sus organelos.', '¡Escoge una y aprendamos!'])
+  });
+  setTimeout(() => buho.reaccionar('feliz', '¡Hola! Soy Bubo. ¿Qué aprendemos hoy?', { ms: 5000 }), 400);
+</script>
 </body>
 </html>

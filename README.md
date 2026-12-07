@@ -19,6 +19,15 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 - `elementos.js`: datos de los 118 elementos.
 - `reacciones.js`: 193 compuestos reales de 56 elementos, la búsqueda, las pistas y la ecuación de formación.
 
+## Bubo, el búho
+
+`buho.js`: un búho propio (Bubo es el nombre científico de los búhos reales), dibujado en canvas, que acompaña en el inicio, en química y en la célula. Se para abajo a la izquierda de la cámara con un globo de texto, y la app le deja ese espacio libre.
+
+- Mira y saluda las cartas nuevas, salta cuando algo se forma, niega con la cabeza cuando algo no combina y baila al completar una célula o un reto.
+- Si nadie hace nada, bosteza a los 25 s y se duerme a los 50 s; despierta con cualquier evento.
+- Al tocarlo cuenta un dato curioso de lo último que apareció en el panel.
+- Sus frases son reacciones y datos, no pistas de qué carta poner.
+
 ## Biología: arma una célula
 
 `celula.html` (jaten95.github.io/quimica/celula.html) usa la misma cámara con cartas de organelos (`tarjetas-celula.html`, QR `cel:nucleo`, `cel:mitocondria`…).

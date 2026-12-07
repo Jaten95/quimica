@@ -166,9 +166,10 @@
   </aside>
 </div>
 
-<script src="lector.js?v=26"></script>
-<script src="organelos.js?v=26"></script>
-<script src="celula.js?v=26"></script>
+<script src="lector.js?v=27"></script>
+<script src="organelos.js?v=27"></script>
+<script src="celula.js?v=27"></script>
+<script src="buho.js?v=27"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -196,10 +197,29 @@
 
   const escena = new EscenaCelula($('capa'));
   escena.fijar([...presentes]);
-  new ResizeObserver(() => {
-    const caja = document.querySelector('.abajo').getBoundingClientRect();
-    escena.margenAbajo = caja.height + 16;
-  }).observe(document.querySelector('.abajo'));
+  // Bubo, el búho: reacciona y, al tocarlo, cuenta un dato del último organelo
+  let ultimoOrganelo = null;
+  const buho = new Buho($('camara'), {
+    clase: window.matchMedia('(max-width: 480px)').matches ? 'chico' : '',
+    alTocar: () => {
+      const o = ORGANELO[ultimoOrganelo] || ORGANELOS[Math.floor(Math.random() * ORGANELOS.length)];
+      return o.nombre + ': ' + o.dato;
+    }
+  });
+  // La célula no se dibuja debajo de los avisos de abajo ni del búho
+  const medirAbajo = () => {
+    const alto = document.querySelector('.abajo').getBoundingClientRect().height;
+    escena.margenAbajo = alto + 16 + buho.alto + 4;
+    $('camara').style.setProperty('--abajo', (alto + 20) + 'px');
+  };
+  new ResizeObserver(medirAbajo).observe(document.querySelector('.abajo'));
+  medirAbajo();
+  const FRASE_NO = {
+    cloroplasto: '¡Ups! Los animales no hacen fotosíntesis.',
+    pared: '¡Ups! Las células animales no tienen pared.',
+    centriolo: '¡Ups! Las plantas no usan centriolos.',
+    lisosoma: '¡Ups! En las plantas eso lo hace la vacuola.'
+  };
 
   function guardar() {
     try { localStorage.setItem(CLAVE, JSON.stringify([...presentes])); } catch (e) { /* sin almacenamiento */ }
@@ -241,6 +261,7 @@
     if (motivo) {
       rechazadas.add(id);
       escena.rechazar(id);
+      buho.reaccionar('no', FRASE_NO[id] || '¡Ups! Ese no va aquí.', { mirar: () => ({ x: escena.w / 2, y: escena.h / 2 }) });
       decir('No va: ' + motivo, 'mal');
       mostrarFicha(id, 'No va en esta célula: ' + motivo);
       try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) { /* sin vibración */ }
@@ -251,9 +272,18 @@
   }
 
   function agregar(id) {
+    const antes = clasificar(presentes).tipo;
     presentes.add(id);
     escena.agregar(id);
     guardar();
+    // Bubo: celebra si cambió el tipo de célula; si no, saluda al organelo
+    const info = clasificar(presentes);
+    const mirar = { mirar: () => ({ x: escena.w / 2, y: escena.h / 2 }) };
+    if (info.completa) { /* la celebración va en pintar() */ }
+    else if (info.tipo !== antes && ['eucariota', 'animal', 'vegetal', 'bacteria'].includes(info.tipo)) {
+      buho.reaccionar('feliz', info.tipo === 'bacteria' ? '¡Es una bacteria!' : '¡Es una ' + minuscula(info.titulo) + '!', mirar);
+    } else if (id === 'membrana') buho.reaccionar('feliz', '¡Ya tiene membrana!', mirar);
+    else buho.reaccionar('mirar', unaDe(['¡Hola, ' + minuscula(ORGANELO[id].nombre) + '!', '¡Llegó: ' + minuscula(ORGANELO[id].nombre) + '!']), mirar);
     decir('Agregaste: ' + minuscula(ORGANELO[id].nombre) + '.');
     mostrarFicha(id);
     pintar();
@@ -266,6 +296,7 @@
     escena.quitar(id);
     guardar();
     decir('Quitaste: ' + minuscula(ORGANELO[id].nombre) + '.');
+    buho.reaccionar('mirar', '¡Chao, ' + minuscula(ORGANELO[id].nombre) + '!');
     pintar();
   }
 
@@ -276,6 +307,7 @@
     guardar();
     $('ficha').hidden = true;
     decir('Empieza otra célula: muestra las cartas a la cámara.');
+    buho.reaccionar('mirar', '¡A empezar de nuevo!');
     pintar();
   });
 
@@ -319,6 +351,7 @@
 
     if (info.completa && !completaAntes) {
       escena.celebrar();
+      buho.reaccionar('baile', '¡' + corto + ' completa!');
       decir('¡' + corto + ' completa!', 'bien');
       try { if (navigator.vibrate) navigator.vibrate([60, 40, 120]); } catch (e) { /* sin vibración */ }
     }
@@ -327,6 +360,7 @@
 
   function mostrarFicha(id, motivo) {
     const o = ORGANELO[id];
+    ultimoOrganelo = id;
     $('ficha').hidden = false;
     $('ficha-nombre').textContent = o.nombre;
     const donde = $('ficha-donde');
@@ -389,7 +423,7 @@
   try { camaraInicial = localStorage.getItem('quimica.camara') || 'environment'; } catch (e) { /* sin almacenamiento */ }
   arrancar(camaraInicial);
 
-  window.__celula = { onLectura, presentes, escena, quitar };
+  window.__celula = { onLectura, presentes, escena, quitar, buho };
 })();
 </script>
 </body>

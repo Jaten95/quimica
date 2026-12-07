@@ -396,25 +396,31 @@
   </form>
 </dialog>
 
-<script src="elementos.js?v=25"></script>
-<script src="reacciones.js?v=25"></script>
-<script src="escena.js?v=25"></script>
-<script src="apariencia.js?v=25"></script>
-<script src="vista.js?v=25"></script>
-<script src="lewis.js?v=25"></script>
-<script src="ar.js?v=25"></script>
-<script src="retos.js?v=25"></script>
-<script src="lector.js?v=25"></script>
+<script src="elementos.js?v=27"></script>
+<script src="reacciones.js?v=27"></script>
+<script src="escena.js?v=27"></script>
+<script src="apariencia.js?v=27"></script>
+<script src="vista.js?v=27"></script>
+<script src="lewis.js?v=27"></script>
+<script src="ar.js?v=27"></script>
+<script src="retos.js?v=27"></script>
+<script src="lector.js?v=27"></script>
+<script src="buho.js?v=27"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
   const $ = id => document.getElementById(id);
   const estado = $('estado');
   const escena = new Escena($('capa'));
-  // Los dibujos de la cámara no se meten debajo de los avisos de abajo
+  // Bubo, el búho: reacciona a lo que pasa y, al tocarlo, cuenta un dato de lo último que apareció
+  const buho = new Buho($('camara'), {
+    clase: window.matchMedia('(max-width: 480px)').matches ? 'chico' : '',
+    alTocar: () => datoBuho()
+  });
+  // Los dibujos de la cámara no se meten debajo de los avisos de abajo ni del búho
   const zonaAbajo = document.querySelector('.abajo');
   const medirAbajo = () => {
-    escena.margenAbajo = zonaAbajo.offsetHeight + 24;
+    escena.margenAbajo = zonaAbajo.offsetHeight + 24 + buho.alto;
     $('camara').style.setProperty('--abajo', (zonaAbajo.offsetHeight + 28) + 'px');
   };
   if (window.ResizeObserver) new ResizeObserver(medirAbajo).observe(zonaAbajo);
@@ -574,6 +580,40 @@
     }
   }
 
+  // --- Frases y datos de Bubo ---
+  let temaBuho = null; // lo último que se mostró en el panel
+  const DATOS_GENERALES = [
+    'Todo lo que ves está hecho de unos 90 elementos que existen en la naturaleza.',
+    'El hidrógeno es el elemento más común del universo: las estrellas están hechas sobre todo de él.',
+    'Tu cuerpo es en su mayoría oxígeno, carbono, hidrógeno y nitrógeno.',
+    'Un vaso de agua tiene más moléculas que estrellas hay en todo el universo visible.',
+    'El oro es tan blando que se puede estirar en hojas más delgadas que un cabello.'
+  ];
+
+  function fraseFormado(c) {
+    const nombre = minuscula(c.comun || c.nombre);
+    return unaDe(['¡Formaron ' + nombre + '!', '¡Reaccionaron! Es ' + c.formula + ', ' + nombre + '.', '¡Eso es ' + c.formula + '!']);
+  }
+
+  function fraseNo() {
+    return unaDe(['Mmm… esos no se juntan.', '¡Uy! Eso no forma nada.', 'Esos no combinan.']);
+  }
+
+  function datoBuho() {
+    if (temaBuho && temaBuho.c) {
+      const c = temaBuho.c;
+      const dato = (typeof datoDe === 'function' && datoDe(c.formula)) || (String(c.info || '').split(/\.\s/)[0].replace(/\.$/, '') + '.');
+      return c.formula + ': ' + dato;
+    }
+    if (temaBuho && temaBuho.e) {
+      const e = temaBuho.e;
+      const est = estadoDe(aparienciaElemento(e)).toLowerCase();
+      return e.nombre + ' tiene ' + e.n + (e.n === 1 ? ' protón' : ' protones') + ' en su núcleo' +
+        (est === 'desconocido' ? '.' : ' y, a temperatura ambiente, es ' + (est === 'gas' ? 'un gas' : est === 'líquido' ? 'líquido' : 'sólido') + '.');
+    }
+    return unaDe(DATOS_GENERALES);
+  }
+
   // --- Panel de información ---
   function abrirDetalle() {
     $('bienvenida').hidden = true;
@@ -642,6 +682,7 @@
   }
 
   function mostrarElemento(e) {
+    temaBuho = { e };
     const ap = aparienciaElemento(e);
     const grupo = grupoDe(e.n);
 
@@ -699,6 +740,7 @@
     $('cabecera').replaceChildren(etiqueta);
 
     vista.mostrar(ap, r.formula);
+    temaBuho = { c: r };
     $('aspecto').textContent = ap.descripcion;
 
     const filas = [
@@ -918,6 +960,8 @@
     const principal = nuevos.find(g => g.length > 1) || nuevos[0];
     if (principal) mostrarGrupo(principal);
     estado.textContent = mensaje;
+    buho.reaccionar('mirar', /^Separaste/.test(mensaje) ? unaDe(['¡Se separaron!', 'Cada uno por su lado.']) : unaDe(['¡Chao!', 'Fuera de la mesa.']),
+      { mirar: () => escena.entidades[i] });
   }
 
   // --- Tocar en la cámara: un átomo suelto, un compuesto completo o un átomo dentro de un compuesto ---
@@ -985,6 +1029,7 @@
       guardarMesa();
       reconstruir();
       estado.textContent = 'Quitaste ' + nombreGrupo(g) + '.';
+      buho.reaccionar('mirar', unaDe(['¡Chao, ' + nombreGrupo(g) + '!', 'Fuera de la mesa.']));
       return;
     }
     retirar([id]);
@@ -1030,6 +1075,8 @@
         try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
         ocupado = false;
         finAnimacion = performance.now();
+        const formada = escena.entidades[escena.entidades.length - 1];
+        buho.reaccionar('feliz', fraseFormado(combo.r), { mirar: () => formada });
         revisarReto();
       });
     }, retraso);
@@ -1143,6 +1190,7 @@
       const r = buscarCompuesto(conteoDe([...cartasDelGesto(g), ...destino]));
       if (!r) {
         escena.rechazar([escena.entidades[j], escena.entidades[g.indice]], punto.x, punto.y);
+        buho.reaccionar('no', fraseNo(), { mirar: () => punto });
         try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) { /* sin vibración */ }
         estado.textContent = 'No se puede: ' + nombreOrigen + ' y ' + nombreGrupo(destino) + ' no forman ningún compuesto.';
         return;
@@ -1268,6 +1316,9 @@
     pintarChips();
     mostrarElemento(el);
     escena.agregar(escena.atomo(el));
+    const nueva = escena.entidades[escena.entidades.length - 1];
+    buho.reaccionar('mirar', unaDe(['¡Hola, ' + minuscula(el.nombre) + '!', '¡' + el.nombre + ' entra a la mesa!', '¡Mira, ' + minuscula(el.nombre) + '!']),
+      { mirar: () => nueva });
 
     // En realidad aumentada, la carta nueva solo combina con lo que tiene al lado (o con su misma carta)
     const combo = modoAR ? combinacionCercana(grupos.length - 1, carta.fisica) : mejorCombinacion(grupos);
@@ -1288,7 +1339,9 @@
   }
 
   $('limpiar').addEventListener('click', () => {
-    if (!ocupado) limpiarMesa();
+    if (ocupado) return;
+    limpiarMesa();
+    buho.reaccionar('mirar', '¡Mesa limpia!');
   });
 
   reconstruir();
@@ -1401,6 +1454,7 @@
     if (combo) { ejecutarFusion(combo); return; }
     const ea = escena.entidades[A[0]], eb = escena.entidades[B[0]];
     if (ea && eb && ea.x !== undefined && eb.x !== undefined) escena.rechazar([ea, eb], (ea.x + eb.x) / 2, (ea.y + eb.y) / 2);
+    buho.reaccionar('no', fraseNo(), { mirar: () => ea });
     try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) { /* sin vibración */ }
     estado.textContent = 'No se puede: ' + nombreGrupo(grupos[A[0]]) + ' y ' + nombreGrupo(grupos[B[0]]) + ' no forman ningún compuesto.';
   }
@@ -1537,6 +1591,7 @@
     limpiarMesa();
     $('panel').scrollTop = 0;
     pintarReto();
+    buho.reaccionar('mirar', juego.i === 0 ? '¡Empecemos!' : '¡Siguiente reto!');
   }
 
   function tic() {
@@ -1566,6 +1621,7 @@
     sonar(true);
     try { if (navigator.vibrate) navigator.vibrate([60, 40, 120]); } catch (err) { /* sin vibración */ }
     terminarReto('resuelto');
+    buho.reaccionar('baile', unaDe(['¡Lo lograron!', '¡Excelente!', '¡Eso es!']), { mirar: () => e });
   }
 
   function terminarReto(como) {
@@ -1574,6 +1630,7 @@
     a.estado = como;
     if (como !== 'resuelto') {
       if (como === 'agotado') sonar(false);
+      buho.reaccionar(como === 'agotado' ? 'no' : 'mirar', como === 'agotado' ? '¡Uy, se acabó el tiempo!' : 'Esta era difícil. ¡La próxima!');
       mostrarCompuesto(a.c); // la respuesta, con su ficha, para aprender
     }
     pintarReto();
