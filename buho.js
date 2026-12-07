@@ -7,17 +7,17 @@
 // x, y de 'mirar' van en píxeles del contenedor.
 
 const BUHO_ESTILO = `
-.buho { position: absolute; left: 8px; bottom: var(--abajo, 90px); z-index: 7; width: 96px; height: 124px; cursor: pointer;
+.buho { position: absolute; left: 8px; bottom: var(--abajo, 90px); z-index: 7; width: 96px; height: 134px; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .buho canvas { width: 100%; height: 100%; display: block; }
-.buho-globo { position: absolute; left: 100px; bottom: 46px; width: max-content; max-width: min(300px, calc(100vw - 220px));
+.buho-globo { position: absolute; left: 100px; bottom: 56px; width: max-content; max-width: min(300px, calc(100vw - 220px));
   padding: 8px 12px; border-radius: 14px; background: #fffaf0; color: #1c2228; font: 600 15px/1.3 'Atkinson Hyperlegible', system-ui, sans-serif;
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4); opacity: 0; transform: translateY(6px) scale(0.96); transform-origin: left bottom;
   transition: opacity 0.18s, transform 0.18s; pointer-events: none; }
 .buho-globo::before { content: ''; position: absolute; left: -7px; bottom: 14px; border: 7px solid transparent; border-left: 0; border-right-color: #fffaf0; }
 .buho-globo.ver { opacity: 1; transform: none; }
-.buho.chico { width: 72px; height: 93px; }
-.buho.chico .buho-globo { left: 76px; bottom: 34px; font-size: 14px; max-width: min(240px, calc(100vw - 150px)); }
+.buho.chico { width: 72px; height: 100px; }
+.buho.chico .buho-globo { left: 76px; bottom: 42px; font-size: 14px; max-width: min(240px, calc(100vw - 150px)); }
 @media (prefers-reduced-motion: reduce) { .buho-globo { transition: none; } }
 `;
 
@@ -108,7 +108,7 @@ class Buho {
     if (quieto > 25 && !this.bostezo && quieto < 50) this.bostezo = t;
     const dormido = quieto > 50;
 
-    const u = w / 100; // unidades del dibujo: el búho mide 100 × 130
+    const u = w / 100; // unidades del dibujo: el búho mide 100 × 140 (con espacio arriba para saltar)
     const e = this.estado, q = e.fin > e.inicio ? Math.min(1, (t - e.inicio) / (e.fin - e.inicio)) : 1;
     const activo = t < e.fin ? e.tipo : 'quieto';
 
@@ -156,6 +156,7 @@ class Buho {
 
     c.save();
     c.scale(u, u);
+    c.translate(0, 9);
     // Sombra en el piso
     c.fillStyle = 'rgba(0, 0, 0, 0.35)';
     c.beginPath();
@@ -170,155 +171,285 @@ class Buho {
     if (dormido) this.dibujarZetas(c, u, t);
   }
 
+  // Plumas del borde: se calculan una vez (siempre iguales) para que el contorno se vea esponjoso
+  plumas() {
+    if (this._plumas) return this._plumas;
+    let semilla = 7;
+    const azar = () => { semilla = (semilla * 9301 + 49297) % 233280; return semilla / 233280; };
+    const borde = [];
+    // Cabeza (círculo grande) y cuerpo (óvalo de abajo)
+    for (let k = 0; k < 84; k++) {
+      const a = k / 84 * Math.PI * 2;
+      if (a > 0.2 * Math.PI && a < 0.8 * Math.PI) continue; // lo tapa el cuerpo
+      borde.push({ x: 50 + 37 * Math.cos(a), y: 50 + 34 * Math.sin(a), a, l: 2.2 + azar() * 2.6, j: (azar() - 0.5) * 0.5, t: azar() });
+    }
+    for (let k = 0; k < 60; k++) {
+      const a = k / 60 * Math.PI * 2;
+      if (a > 1.25 * Math.PI && a < 1.75 * Math.PI) continue; // lo tapa la cabeza
+      borde.push({ x: 50 + 31 * Math.cos(a), y: 94 + 29 * Math.sin(a), a, l: 1.8 + azar() * 2.2, j: (azar() - 0.5) * 0.5, t: azar() });
+    }
+    // Borde de la cara blanca
+    const cara = [];
+    [[37, 1], [63, -1]].forEach(([cx, lado]) => {
+      for (let k = 0; k < 26; k++) {
+        const a = -Math.PI * 0.95 + k / 25 * Math.PI * 1.45 * 1;
+        const ang = lado > 0 ? Math.PI - a : a;
+        cara.push({ x: cx + 19 * Math.cos(ang), y: 51 + 19 * Math.sin(ang), a: ang, l: 1.6 + azar() * 1.8, j: (azar() - 0.5) * 0.6 });
+      }
+    });
+    this._plumas = { borde, cara };
+    return this._plumas;
+  }
+
   dibujar(c, { alas, sacude, ojos, mx, my, pico }) {
-    const cafe = '#9a6440', oscuro = '#6f4428', claro = '#f3e1c2';
-    // Patas
-    c.fillStyle = '#f4a640';
+    const base = '#8d817c', oscuro = '#6a5f5b', claro = '#b7ada8', blanco = '#f6f1ed';
+    const { borde, cara } = this.plumas();
+    c.lineCap = 'round';
+
+    // Patas gorditas
     [41, 59].forEach(x => {
-      [-3.5, 0, 3.5].forEach(d => {
+      [-4, 0, 4].forEach(d => {
+        const g = c.createLinearGradient(0, 118, 0, 128);
+        g.addColorStop(0, '#f6b24a');
+        g.addColorStop(1, '#d9861f');
+        c.fillStyle = g;
         c.beginPath();
-        c.ellipse(x + d, 123, 2.2, 3.4, d * 0.12, 0, Math.PI * 2);
+        c.ellipse(x + d * 1.05, 124, 2.6, 3.8, d * 0.1, 0, Math.PI * 2);
         c.fill();
       });
     });
-    // Orejitas
-    c.fillStyle = oscuro;
+
+    // Orejitas esponjosas
+    [[1, 21], [-1, 79]].forEach(([lado, x]) => {
+      c.fillStyle = base;
+      c.beginPath();
+      c.moveTo(x + lado * 6, 34);
+      c.quadraticCurveTo(x - lado * 4, 22, x - lado * 2, 10);
+      c.quadraticCurveTo(x + lado * 8, 16, x + lado * 15, 26);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = claro;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x - lado * 1, 14); c.lineTo(x + lado * 2, 22);
+      c.moveTo(x + lado * 3, 15); c.lineTo(x + lado * 5, 22);
+      c.stroke();
+    });
+
+    // Cuerpo y cabeza, con luz desde arriba a la izquierda
+    const luz = c.createRadialGradient(36, 30, 4, 52, 70, 66);
+    luz.addColorStop(0, '#b5aaa5');
+    luz.addColorStop(0.55, base);
+    luz.addColorStop(1, '#5f5551');
+    c.fillStyle = luz;
     c.beginPath();
-    c.moveTo(22, 48); c.lineTo(17, 24); c.lineTo(36, 38); c.closePath();
-    c.moveTo(78, 48); c.lineTo(83, 24); c.lineTo(64, 38); c.closePath();
+    c.ellipse(50, 94, 31, 29, 0, 0, Math.PI * 2);
     c.fill();
-    // Cuerpo con forma de huevo
-    const g = c.createRadialGradient(42, 58, 6, 50, 78, 50);
-    g.addColorStop(0, '#c4895b');
-    g.addColorStop(1, '#85532f');
-    c.fillStyle = g;
     c.beginPath();
-    c.moveTo(50, 32);
-    c.bezierCurveTo(78, 32, 88, 62, 86, 86);
-    c.bezierCurveTo(84, 110, 68, 121, 50, 121);
-    c.bezierCurveTo(32, 121, 16, 110, 14, 86);
-    c.bezierCurveTo(12, 62, 22, 32, 50, 32);
+    c.arc(50, 50, 37, 0, Math.PI * 2);
     c.fill();
-    // Barriga con plumitas
-    c.fillStyle = claro;
+    // Plumas del contorno
+    borde.forEach(p => {
+      c.strokeStyle = p.y < 40 ? (p.t > 0.5 ? claro : base) : (p.t > 0.6 ? base : oscuro);
+      c.lineWidth = 1.4 + p.t;
+      c.beginPath();
+      c.moveTo(p.x - Math.cos(p.a) * 1.5, p.y - Math.sin(p.a) * 1.5);
+      c.lineTo(p.x + Math.cos(p.a + p.j) * p.l, p.y + Math.sin(p.a + p.j) * p.l);
+      c.stroke();
+    });
+    // Copete
+    c.strokeStyle = '#d8d1cc';
+    c.lineWidth = 1.1;
+    [[-3, -0.35], [0, 0], [3, 0.35]].forEach(([dx, ang]) => {
+      c.beginPath();
+      c.moveTo(50 + dx * 0.4, 17);
+      c.quadraticCurveTo(50 + dx, 10, 50 + dx * 2 + Math.sin(ang) * 3, 6);
+      c.stroke();
+    });
+
+    // Barriga blanca con plumitas
+    const panza = c.createRadialGradient(46, 88, 4, 50, 98, 26);
+    panza.addColorStop(0, '#fffdfb');
+    panza.addColorStop(1, '#e4dad4');
+    c.fillStyle = panza;
     c.beginPath();
-    c.ellipse(50, 95, 22, 22, 0, 0, Math.PI * 2);
+    c.ellipse(50, 98, 22.5, 22, 0, 0, Math.PI * 2);
     c.fill();
-    c.strokeStyle = '#d4b387';
-    c.lineWidth = 1.4;
-    c.lineCap = 'round';
-    [[84, [-10, 0, 10]], [93, [-14, -5, 5, 14]], [102, [-10, 0, 10]], [110, [-5, 5]]].forEach(([y, xs]) => {
+    c.strokeStyle = '#d3c8c2';
+    c.lineWidth = 1.1;
+    [[84, [-9, 0, 9]], [91, [-14, -4.5, 4.5, 14]], [98, [-16, -7, 2, 11]], [105, [-12, -3, 6, 15]], [112, [-7, 2, 10]]].forEach(([y, xs]) => {
       xs.forEach(x => {
+        if (Math.abs(x) > 15) return;
         c.beginPath();
-        c.moveTo(50 + x - 3, y);
-        c.quadraticCurveTo(50 + x, y + 3, 50 + x + 3, y);
+        c.moveTo(50 + x - 3, y - 1);
+        c.quadraticCurveTo(50 + x, y + 2.6, 50 + x + 3, y - 1);
         c.stroke();
       });
     });
-    // Alas (giran desde el hombro)
-    [[1, 19], [-1, 81]].forEach(([lado, x]) => {
+
+    // Alas con capas de plumas (giran desde el hombro)
+    [[1, 21], [-1, 79]].forEach(([lado, x]) => {
       c.save();
-      c.translate(x, 70);
+      c.translate(x, 80);
       c.rotate(lado * alas);
-      c.fillStyle = oscuro;
+      const g = c.createLinearGradient(0, 0, 0, 36);
+      g.addColorStop(0, base);
+      g.addColorStop(1, '#a8a6b3');
+      c.fillStyle = g;
       c.beginPath();
       c.moveTo(0, -4);
-      c.quadraticCurveTo(-lado * 12, 12, -lado * 3, 38);
-      c.quadraticCurveTo(lado * 6, 22, lado * 3, -2);
+      c.quadraticCurveTo(-lado * 13, 10, -lado * 6, 36);
+      c.quadraticCurveTo(lado * 4, 24, lado * 4, -2);
       c.fill();
-      c.strokeStyle = '#4f2f1b';
-      c.lineWidth = 1.2;
-      [12, 20, 28].forEach(y => {
+      c.strokeStyle = 'rgba(225, 226, 236, 0.9)';
+      c.lineWidth = 1;
+      [10, 17, 24, 30].forEach((y, k) => {
         c.beginPath();
-        c.moveTo(-lado * 4, y);
-        c.lineTo(lado * 1.5, y - 4);
+        c.moveTo(-lado * (5 - k * 0.3), y);
+        c.quadraticCurveTo(-lado * 2, y + 2.5, lado * 1.5, y - 2);
         c.stroke();
       });
       c.restore();
     });
-    // Cara: disco claro alrededor de los ojos
+
+    // Cara: disco blanco en forma de corazón, con la "V" oscura de la frente
     c.save();
     c.translate(sacude, 0);
-    c.fillStyle = '#ead2ab';
+    c.fillStyle = blanco;
     c.beginPath();
-    c.arc(37, 56, 15.5, 0, Math.PI * 2);
-    c.arc(63, 56, 15.5, 0, Math.PI * 2);
+    c.arc(37, 51, 19, 0, Math.PI * 2);
+    c.arc(63, 51, 19, 0, Math.PI * 2);
     c.fill();
-    // Ojos
-    [37, 63].forEach(x => this.ojo(c, x, 56, ojos, mx, my));
-    // Gafas de profe
-    c.strokeStyle = '#3b2a20';
-    c.lineWidth = 1.8;
-    [37, 63].forEach(x => { c.beginPath(); c.arc(x, 56, 13.5, 0, Math.PI * 2); c.stroke(); });
     c.beginPath();
-    c.moveTo(47.5, 53);
-    c.quadraticCurveTo(50, 50.5, 52.5, 53);
-    c.stroke();
+    c.moveTo(24, 60); c.quadraticCurveTo(50, 84, 76, 60); c.lineTo(50, 52); c.closePath();
+    c.fill();
+    cara.forEach(p => {
+      if (p.y > 64) return;
+      c.strokeStyle = blanco;
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(p.x - Math.cos(p.a) * 1.2, p.y - Math.sin(p.a) * 1.2);
+      c.lineTo(p.x + Math.cos(p.a + p.j) * p.l, p.y + Math.sin(p.a + p.j) * p.l);
+      c.stroke();
+    });
+    c.fillStyle = base;
+    c.beginPath();
+    c.moveTo(43, 30); c.quadraticCurveTo(50, 36, 57, 30); c.lineTo(50, 58); c.closePath();
+    c.fill();
+    // Cachetes
+    c.fillStyle = 'rgba(255, 150, 160, 0.22)';
+    c.beginPath();
+    c.ellipse(27, 64, 5, 3, 0, 0, Math.PI * 2);
+    c.ellipse(73, 64, 5, 3, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Ojos
+    this.ojo(c, 37, 50, ojos, mx, my, 1);
+    this.ojo(c, 63, 50, ojos, mx, my, -1);
+
     // Cejas preocupadas
     if (ojos === 'preocupados') {
+      c.strokeStyle = '#4a3f3b';
       c.lineWidth = 2.4;
       c.beginPath();
-      c.moveTo(28, 38); c.lineTo(42, 41);
-      c.moveTo(72, 38); c.lineTo(58, 41);
+      c.moveTo(26, 33); c.lineTo(41, 36.5);
+      c.moveTo(74, 33); c.lineTo(59, 36.5);
       c.stroke();
     }
-    // Pico
-    c.fillStyle = '#f4a640';
-    c.strokeStyle = '#c97c1c';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.moveTo(45, 66); c.lineTo(55, 66); c.lineTo(50, 72.5); c.closePath();
-    c.fill();
-    c.stroke();
-    if (pico > 0.3) {
-      c.fillStyle = '#5a2412';
+
+    // Boca sonriente (se abre al hablar) y pico
+    const abre = Math.max(pico, ojos === 'felices' ? 1.6 : 0);
+    if (abre > 0.3) {
+      c.fillStyle = '#7a2a22';
       c.beginPath();
-      c.moveTo(46.5, 70); c.lineTo(53.5, 70); c.lineTo(50, 70 + pico * 1.3); c.closePath();
+      c.moveTo(45.5, 68.5);
+      c.quadraticCurveTo(50, 70 + abre * 1.6, 54.5, 68.5);
+      c.closePath();
       c.fill();
-      c.fillStyle = '#f4a640';
+      c.fillStyle = '#f08a9a';
       c.beginPath();
-      c.moveTo(47, 70 + pico); c.lineTo(53, 70 + pico); c.lineTo(50, 74 + pico); c.closePath();
+      c.ellipse(50, 69 + abre * 0.9, 2.4, Math.max(0.6, abre * 0.45), 0, 0, Math.PI * 2);
       c.fill();
     }
+    const g = c.createLinearGradient(50, 59, 50, 70);
+    g.addColorStop(0, '#ffc15a');
+    g.addColorStop(1, '#e98d22');
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(44.5, 61);
+    c.quadraticCurveTo(50, 57.5, 55.5, 61);
+    c.quadraticCurveTo(53, 66, 50, 70.5);
+    c.quadraticCurveTo(47, 66, 44.5, 61);
+    c.fill();
+    c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    c.beginPath();
+    c.ellipse(48, 61, 2, 0.9, -0.3, 0, Math.PI * 2);
+    c.fill();
     c.restore();
   }
 
-  ojo(c, x, y, ojos, mx, my) {
+  ojo(c, x, y, ojos, mx, my, lado) {
     c.save();
     if (ojos === 'felices' || ojos === 'cerrados' || ojos === 'dormidos') {
-      c.strokeStyle = '#2a1a10';
+      c.strokeStyle = '#231814';
       c.lineWidth = 2.6;
       c.lineCap = 'round';
       c.beginPath();
-      if (ojos === 'felices') c.arc(x, y + 3, 6.5, Math.PI * 1.15, Math.PI * 1.85);
-      else c.arc(x, y - 2, 6.5, Math.PI * 0.15, Math.PI * 0.85);
+      if (ojos === 'felices') c.arc(x, y + 4, 7.5, Math.PI * 1.15, Math.PI * 1.85);
+      else c.arc(x, y - 2, 7.5, Math.PI * 0.15, Math.PI * 0.85);
       c.stroke();
       c.restore();
       return;
     }
+    // Ojo grande: aro negro, iris café rojizo, pupila enorme y brillos
+    c.fillStyle = '#140c0a';
+    c.beginPath();
+    c.arc(x, y, 13, 0, Math.PI * 2);
+    c.fill();
+    c.save();
+    c.beginPath();
+    c.arc(x, y, 11.6, 0, Math.PI * 2);
+    c.clip();
+    const ix = x + mx * 2.4, iy = y + my * 2.2;
+    const iris = c.createRadialGradient(ix, iy, 4, ix, iy, 12);
+    iris.addColorStop(0, '#5a2414');
+    iris.addColorStop(0.7, '#a7492b');
+    iris.addColorStop(1, '#d7804f');
+    c.fillStyle = iris;
+    c.fillRect(x - 13, y - 13, 26, 26);
+    c.fillStyle = '#0c0706';
+    c.beginPath();
+    c.arc(ix, iy, 8, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    // Brillos
     c.fillStyle = '#ffffff';
     c.beginPath();
-    c.arc(x, y, 11, 0, Math.PI * 2);
+    c.arc(ix + 2.6 * lado * 0 + 2.4, iy - 3, 3.2, 0, Math.PI * 2);
     c.fill();
-    const px = x + mx * 4, py = y + my * 3.5;
-    c.fillStyle = '#5b3a1e';
+    c.globalAlpha = 0.8;
     c.beginPath();
-    c.arc(px, py, 6.8, 0, Math.PI * 2);
+    c.arc(ix - 2.8, iy + 3, 1.4, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = '#1b0f08';
+    c.globalAlpha = 1;
+    // Línea de pestañas arriba
+    c.strokeStyle = '#140c0a';
+    c.lineWidth = 2.2;
     c.beginPath();
-    c.arc(px, py, 4.2, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#ffffff';
-    c.beginPath();
-    c.arc(px - 2, py - 2.3, 1.8, 0, Math.PI * 2);
-    c.fill();
+    c.arc(x, y, 13.6, Math.PI * 1.08, Math.PI * 1.92);
+    c.stroke();
     if (ojos === 'cansados') {
       // Párpado a media asta
-      c.fillStyle = '#9a6440';
+      c.fillStyle = '#f6f1ed';
       c.beginPath();
-      c.arc(x, y, 11.3, Math.PI, Math.PI * 2);
+      c.arc(x, y, 13.8, Math.PI, Math.PI * 2);
       c.fill();
+      c.strokeStyle = '#140c0a';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x - 13, y);
+      c.lineTo(x + 13, y);
+      c.stroke();
     }
     c.restore();
   }
@@ -330,7 +461,7 @@ class Buho {
       const q = ((t * 0.5 + k / 3) % 1);
       c.globalAlpha = 1 - q;
       c.fillStyle = '#ffffff';
-      c.fillText('z', (70 + q * 18 + k * 2) * u, (40 - q * 34) * u);
+      c.fillText('z', (74 + q * 16 + k * 2) * u, (40 - q * 30) * u);
     }
     c.restore();
   }

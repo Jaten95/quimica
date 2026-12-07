@@ -21,7 +21,7 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 
 ## Bubo, el búho
 
-`buho.js`: un búho propio (Bubo es el nombre científico de los búhos reales), dibujado en canvas, que acompaña en el inicio, en química y en la célula. Se para abajo a la izquierda de la cámara con un globo de texto, y la app le deja ese espacio libre.
+`buho.js`: un búho propio (Bubo es el nombre científico de los búhos reales), dibujado en canvas con estilo esponjoso (plumas gris-café, cara blanca en forma de corazón y ojos grandes con brillos), que acompaña en el inicio, en química y en la célula. Se para abajo a la izquierda de la cámara con un globo de texto, y la app le deja ese espacio libre.
 
 - Mira y saluda las cartas nuevas, salta cuando algo se forma, niega con la cabeza cuando algo no combina y baila al completar una célula o un reto.
 - Si nadie hace nada, bosteza a los 25 s y se duerme a los 50 s; despierta con cualquier evento.

@@ -32,13 +32,13 @@
   main { width: min(920px, 100%); }
   .encabezado { position: relative; padding-right: 110px; }
   .encabezado .buho { left: auto; right: 0; bottom: -8px; }
-  .encabezado .buho-globo { left: auto; right: 100px; bottom: 70px; transform-origin: right bottom; }
+  .encabezado .buho-globo { left: auto; right: 100px; bottom: 76px; transform-origin: right bottom; }
   .encabezado .buho-globo::before { left: auto; right: -7px; border-left: 7px solid #fffaf0; border-right: 0; }
   /* En el celular, Bubo va arriba del título con su globo al lado */
   @media (max-width: 560px) {
-    .encabezado { padding: 100px 0 0; }
+    .encabezado { padding: 106px 0 0; }
     .encabezado .buho { left: 0; right: auto; top: 0; bottom: auto; }
-    .encabezado .buho-globo { left: 76px; right: auto; bottom: 34px; transform-origin: left bottom; }
+    .encabezado .buho-globo { left: 76px; right: auto; bottom: 42px; transform-origin: left bottom; }
     .encabezado .buho-globo::before { left: -7px; right: auto; border-right: 7px solid #fffaf0; border-left: 0; }
   }
   .sub { margin: 0; color: var(--tinta-suave); font-size: 15px; }
@@ -113,7 +113,7 @@
 
   <p class="cartas">Cartas para imprimir: <a href="tarjetas.html">química</a> · <a href="tarjetas-celula.html">célula</a></p>
 </main>
-<script src="buho.js?v=27"></script>
+<script src="buho.js?v=28"></script>
 <script>
   // Bubo saluda al entrar
   const buho = new Buho(document.getElementById('encabezado'), {
