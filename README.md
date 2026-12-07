@@ -4,7 +4,8 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 
 ## Archivos
 
-- `index.html`: la app. En horizontal, la cámara ocupa la izquierda y la información la derecha; en vertical, la cámara va arriba. Cada carta nueva aparece como átomo animado sobre la cámara y, si lo que hay en la mesa forma un compuesto, se fusiona solo.
+- `index.html`: inicio, para escoger qué usar: química o biología.
+- `quimica.html`: la app de química. En horizontal, la cámara ocupa la izquierda y la información la derecha; en vertical, la cámara va arriba. Cada carta nueva aparece como átomo animado sobre la cámara y, si lo que hay en la mesa forma un compuesto, se fusiona solo.
 - `lector.js`: cámara y lectura de QR. Usa el lector nativo del navegador si existe (Android) y, si no, ZXing en WebAssembly (`vendor/zxing`, iPhone/iPad), que lee varias cartas por cuadro con sus 4 esquinas; si no carga, jsQR. Lee el cuadro completo de la cámara, así que la carta puede estar en cualquier parte de la imagen.
 - `ar.js`: realidad aumentada. Calcula la posición 3D de cada carta a partir de las esquinas de su QR (IPPE), la sigue suavizada y arma la forma 3D de cada sustancia (VSEPR a partir de las estructuras de Lewis, cristalito para sales como NaCl, fila de iones para las demás).
 - `escena.js`: dibujo animado sobre la cámara (modelo de Bohr de cada elemento, animación de fusión y molécula del compuesto). Con el botón de Lewis (arriba a la derecha) las figuras se dibujan como estructuras de Lewis; la app recuerda la vista elegida.
@@ -30,7 +31,7 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 
 ## Retos
 
-Por ahora están ocultos: el botón aparece solo abriendo la app con `?retos` al final de la dirección (`jaten95.github.io/quimica/?retos`).
+Por ahora están ocultos: el botón aparece solo abriendo la app con `?retos` al final de la dirección (`jaten95.github.io/quimica/quimica.html?retos`).
 
 Con «Jugar retos» (arriba del panel) la app pide un compuesto y hay que formarlo con las cartas. Hay dos tipos:
 
