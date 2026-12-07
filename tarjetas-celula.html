@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <title>Cartas de la célula</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17222e">
+<link rel="icon" href="iconos/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cartas QR">
 <style>
   @page { size: A4; margin: 10mm; }
   body { font-family: system-ui, sans-serif; margin: 0; color: #000; }
@@ -25,9 +32,9 @@
 </div>
 <div class="hoja" id="hoja"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="organelos.js?v=26"></script>
-<script src="celula.js?v=26"></script>
+<script src="vendor/qrcode/qrcode.min.js"></script>
+<script src="organelos.js?v=27"></script>
+<script src="celula.js?v=27"></script>
 <script>
   // Cada carta: dibujo del organelo, nombre, en qué células está y un QR con "cel:" + id
   const hoja = document.getElementById('hoja');
@@ -56,6 +63,10 @@
     hoja.appendChild(t);
     new QRCode(qr, { text: 'cel:' + o.id, width: 80, height: 80, correctLevel: QRCode.CorrectLevel.M });
   });
+</script>
+<script>
+  // Guarda la app en el dispositivo para usarla sin internet (ver sw.js)
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 // (iPhone, iPad y escritorio), que encuentra varios QR por cuadro. Si ZXing no carga, jsQR (uno por cuadro).
 // Cada lectura trae el texto y, si se puede, las 4 esquinas del QR en píxeles del video
 // (arriba-izquierda, arriba-derecha, abajo-derecha, abajo-izquierda), que usa la realidad aumentada.
-const URL_JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+const URL_JSQR = 'vendor/jsqr/jsQR.js';
 const URL_ZXING = 'vendor/zxing/zxing-reader.js?v=22';
 const URL_ZXING_WASM = 'vendor/zxing/zxing_reader.wasm';
 

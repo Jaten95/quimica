@@ -4,9 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cartas QR para aprender</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/fuentes/fuentes.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17222e">
+<link rel="icon" href="iconos/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cartas QR">
 <style>
   :root {
     --pizarra: #17222e;
@@ -67,6 +72,14 @@
   }
 
   .cartas { margin: 26px 0 0; color: var(--tinta-suave); font-size: 15px; }
+  .instalar { margin: 14px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--tinta-suave); font-size: 15px; }
+  .instalar[hidden] { display: none; }
+  .instalar button {
+    font: 700 15px/1 var(--texto); color: var(--tinta); background: var(--pizarra-alta); cursor: pointer;
+    border: 1px solid var(--linea); border-radius: 10px; padding: 11px 16px;
+  }
+  .instalar button:hover { border-color: var(--llama); }
+  .sin-internet { color: var(--hoja); }
   @media (prefers-reduced-motion: reduce) { .opcion { transition: none; } }
 </style>
 </head>
@@ -112,6 +125,12 @@
   </div>
 
   <p class="cartas">Cartas para imprimir: <a href="tarjetas.html">química</a> · <a href="tarjetas-celula.html">célula</a></p>
+  <p class="instalar" id="instalar" hidden>
+    <button type="button" id="btn-instalar">Instalar en este dispositivo</button>
+    <span>Queda como una app y funciona sin internet.</span>
+  </p>
+  <p class="instalar" id="instalar-ios" hidden>Para instalarla en iPad o iPhone: toca Compartir y luego «Agregar a inicio».</p>
+  <p class="instalar sin-internet" id="lista-offline" hidden>✓ Lista para usar sin internet en este dispositivo.</p>
 </main>
 <script src="buho.js?v=30"></script>
 <script>
@@ -121,6 +140,36 @@
     alTocar: () => unaDe(['Química: junta elementos y forma compuestos.', 'Biología: arma una célula con sus organelos.', '¡Escoge una y aprendamos!'])
   });
   setTimeout(() => buho.reaccionar('feliz', '¡Hola! Soy Bubo. ¿Qué aprendemos hoy?', { ms: 5000 }), 400);
+
+  // Instalar como app: Chrome, Edge y Brave avisan que se puede; en iPad/iPhone se hace desde Compartir
+  const instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let pedido = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    pedido = e;
+    document.getElementById('instalar').hidden = false;
+  });
+  document.getElementById('btn-instalar').addEventListener('click', async () => {
+    if (!pedido) return;
+    pedido.prompt();
+    await pedido.userChoice.catch(() => null);
+    pedido = null;
+    document.getElementById('instalar').hidden = true;
+  });
+  window.addEventListener('appinstalled', () => {
+    document.getElementById('instalar').hidden = true;
+    buho.reaccionar('baile', '¡Listo! Ya estoy en tu pantalla de inicio.', { ms: 5000 });
+  });
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && !instalada) document.getElementById('instalar-ios').hidden = false;
+  // Cuando la app ya quedó guardada en el dispositivo, se avisa
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(() => { document.getElementById('lista-offline').hidden = false; });
+  }
+</script>
+<script>
+  // Guarda la app en el dispositivo para usarla sin internet (ver sw.js)
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 </body>
 </html>

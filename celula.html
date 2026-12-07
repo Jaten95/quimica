@@ -4,9 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Arma una célula</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/fuentes/fuentes.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17222e">
+<link rel="icon" href="iconos/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cartas QR">
 <style>
   :root {
     --pizarra: #17222e;
@@ -159,7 +164,7 @@
   </aside>
 </div>
 
-<script src="lector.js?v=27"></script>
+<script src="lector.js?v=28"></script>
 <script src="organelos.js?v=27"></script>
 <script src="celula.js?v=27"></script>
 <script src="buho.js?v=30"></script>
@@ -410,6 +415,10 @@
 
   window.__celula = { onLectura, presentes, escena, quitar, buho };
 })();
+</script>
+<script>
+  // Guarda la app en el dispositivo para usarla sin internet (ver sw.js)
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 </body>
 </html>

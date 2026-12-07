@@ -77,6 +77,15 @@ Con el botón del cubo (arriba a la derecha) cada carta sobre la mesa muestra su
 - La carta nueva combina con cualquier parte de la mesa (átomos o compuestos ya formados); gana la combinación que usa más cartas. Ejemplo: FeO + FeO + O = Fe₂O₃.
 - La ecuación que se muestra es la formación a partir de los elementos, balanceada automáticamente (los diatómicos H₂, N₂, O₂, F₂, Cl₂, Br₂, I₂ se escriben como moléculas).
 
+## Instalar y usar sin internet
+
+La app se puede instalar como una app más (`manifest.webmanifest`, íconos en `iconos/` con Bubo) y funciona sin conexión gracias a `sw.js`:
+
+- Con la primera visita con internet, el service worker guarda en el dispositivo las páginas, los scripts, el lector QR (ZXing y jsQR), las fuentes y los íconos. En el inicio aparece "Lista para usar sin internet".
+- En Chrome, Edge o Brave el inicio muestra el botón "Instalar en este dispositivo" (o desde el menú ⋮ → Instalar app). En iPad/iPhone: Compartir → Agregar a inicio.
+- Ya no se pide nada a otros sitios: las fuentes (Atkinson Hyperlegible y Barlow Condensed, licencia OFL), jsQR y qrcodejs están en `vendor/`.
+- Las páginas se piden primero a la red (si hay conexión se ve lo último publicado); lo demás sale de lo guardado. Los scripts llevan `?v=N`: al cambiar un script hay que subir su número en las páginas. Si cambia algo sin número (fuentes, íconos, `vendor/`), hay que subir `VERSION` en `sw.js`.
+
 ## Probar en local
 
 ```bash
