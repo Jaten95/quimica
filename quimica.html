@@ -62,14 +62,12 @@
   a.marca { text-decoration: none; }
   .marca { position: absolute; top: 14px; left: 18px; z-index: 6; margin: 0; font-family: var(--tabla); font-weight: 600; font-size: 22px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
   .abajo { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
-  #estado, #aviso {
+  #estado {
     margin: 0; padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--llama);
     background: rgba(12, 20, 28, 0.78); backdrop-filter: blur(6px); font-size: 15px;
   }
   /* La barra de estado ya no se ve: Bubo lo dice. Queda solo para lectores de pantalla */
   #estado.solo-lector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  #aviso { border-left-color: var(--reactivo); background: rgba(38, 30, 10, 0.86); }
-  #aviso.listo { border-left-color: #8fd694; background: rgba(14, 38, 22, 0.86); }
   #previa {
     display: flex; gap: 12px; align-items: center; justify-content: space-between;
     padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--vidrio);
@@ -301,7 +299,6 @@
       <div id="seleccion" hidden>
         <p id="sel-texto"></p>
       </div>
-      <p id="aviso" role="status" hidden></p>
       <p id="estado" class="solo-lector" role="status">Apunta la cámara a una carta</p>
     </div>
   </main>
@@ -434,7 +431,7 @@
   let ocupado = false; // true mientras corre la animación de fusión
 
   // Repetir con la misma carta: si su QR deja de verse AUSENCIA_MS y vuelve, cuenta como otra vez.
-  const AUSENCIA_MS = 1500;
+  const AUSENCIA_MS = 500;
   const ultimaVista = new Map(); // carta física → última vez que se leyó su QR
   const retiradas = new Set();   // cartas quitadas de la mesa: se ignoran hasta que salgan de la cámara
   let graciaHasta = 0;           // al abrir la cámara o volver a la pestaña, solo se registra lo que ya está en vista
@@ -1219,61 +1216,32 @@
     // Si no, todo vuelve a su lugar solo
   });
 
-  // --- Aviso cuando la misma carta se lee y todavía no puede contar otra vez ---
-  const aviso = $('aviso');
-  let avisoCarta = null;    // { fisica, nombre, tipo: 'mesa' | 'retirada', listoDesde }
-  let avisoIntervalo = null;
+  // --- Bubo avisa cuando la misma carta se lee y todavía no puede contar otra vez ---
+  let avisoCarta = null;    // { fisica, cuando }: a qué carta le avisó y en qué momento
 
   function nombreCarta(carta) {
-    return 'la carta de ' + porSimbolo[carta.s].nombre + (carta.copia > 1 ? ' #' + carta.copia : '');
+    return 'la carta de ' + minuscula(porSimbolo[carta.s].nombre) + (carta.copia > 1 ? ' #' + carta.copia : '');
   }
 
   // tipo 'mesa': la carta ya está en la mesa. 'retirada': se quitó de la mesa y sigue en cámara.
   // hueco: tiempo desde la lectura anterior de esa carta.
   function avisarRepetida(carta, tipo, hueco) {
     const ahora = performance.now();
-    if (avisoCarta && avisoCarta.fisica === carta.fisica) {
-      avisoCarta.listoDesde = 0;
-      pintarAviso();
-      return;
-    }
+    // Mientras siga a la vista no lo repite (solo cada 10 s si la deja ahí)
+    if (avisoCarta && avisoCarta.fisica === carta.fisica && ahora - avisoCarta.cuando < 10000) return;
     // Justo después de sumarla es normal que siga en cámara: se avisa si la sacó y la volvió
     // a mostrar muy rápido, o si la sigue mostrando un buen rato.
     const recienSumada = ahora - (agregadaEn.get(carta.fisica) || 0) < 5000 || ahora - finAnimacion < 3000;
     if (tipo === 'mesa' && recienSumada && hueco < 700) return;
-    avisoCarta = { fisica: carta.fisica, nombre: nombreCarta(carta), tipo, listoDesde: 0 };
-    pintarAviso();
-    aviso.hidden = false;
-    if (!avisoIntervalo) avisoIntervalo = setInterval(pintarAviso, 200);
+    avisoCarta = { fisica: carta.fisica, cuando: ahora };
+    const nombre = nombreCarta(carta);
+    buho.reaccionar('mirar', tipo === 'retirada'
+      ? 'Quitaste ' + nombre + '. Sácala de la cámara y vuelve a mostrarla para ponerla de nuevo.'
+      : capitalizar(nombre) + ' ya está en la mesa. Sácala de la cámara y vuelve a mostrarla para sumarla otra vez.', { ms: 6500 });
   }
 
   function ocultarAviso() {
-    aviso.hidden = true;
     avisoCarta = null;
-    clearInterval(avisoIntervalo);
-    avisoIntervalo = null;
-  }
-
-  function pintarAviso() {
-    if (!avisoCarta) return;
-    const ahora = performance.now();
-    const fuera = ahora - (ultimaVista.get(avisoCarta.fisica) || 0); // tiempo sin ver la carta
-    const nombre = avisoCarta.nombre;
-    if (fuera >= AUSENCIA_MS) {
-      if (!avisoCarta.listoDesde) avisoCarta.listoDesde = ahora;
-      if (ahora - avisoCarta.listoDesde > 4000) { ocultarAviso(); return; }
-      aviso.textContent = 'Listo: ya puedes mostrar ' + nombre + ' otra vez.';
-      aviso.classList.add('listo');
-    } else if (fuera > 600) {
-      aviso.textContent = 'Espera ' + Math.ceil((AUSENCIA_MS - fuera) / 1000) + ' s antes de volver a mostrar ' + nombre + '.';
-      aviso.classList.remove('listo');
-    } else {
-      const inicio = avisoCarta.tipo === 'retirada'
-        ? 'Quitaste ' + nombre + ' de la mesa. Para ponerla de nuevo, '
-        : capitalizar(nombre) + ' ya está en la mesa. Para sumarla otra vez, ';
-      aviso.textContent = inicio + 'sácala de la cámara un momento y vuelve a mostrarla.';
-      aviso.classList.remove('listo');
-    }
   }
 
   // --- Escaneo (la cámara no se pausa: cada carta nueva entra a la escena) ---

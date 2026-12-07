@@ -177,7 +177,7 @@
 
   // --- La célula que se está armando ---
   const CLAVE = 'celula.mesa';
-  const AUSENCIA_MS = 1500;           // una carta "vuelve" si dejó de verse este tiempo
+  const AUSENCIA_MS = 500;           // una carta "vuelve" si dejó de verse este tiempo
   const presentes = new Set();
   try {
     (JSON.parse(localStorage.getItem(CLAVE) || '[]') || []).forEach(id => { if (ORGANELO[id]) presentes.add(id); });
