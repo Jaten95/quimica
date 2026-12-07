@@ -190,6 +190,7 @@ class Escena {
     this.fusion = null;
     this.particulas = [];
     this.letreros = [];
+    this.ondas = [];          // anillos de la onda expansiva
     this.w = 0;
     this.h = 0;
     this.modo = 'bolitas'; // o 'lewis'
@@ -343,10 +344,10 @@ class Escena {
     this.entidades.push(ent);
   }
 
-  // Funde todo lo que hay en escena en el compuesto r. Se resuelve cuando termina la animación.
   // Funde las entidades de 'indices' en el compuesto r; las demás se quedan en escena.
   // El compuesto queda al final de la lista. Se resuelve cuando termina la animación.
-  fusionar(r, indices) {
+  // op.explota: 'fuego' o 'luz' para las reacciones que explotan; op.alExplotar se llama en el estallido.
+  fusionar(r, indices, op = {}) {
     return new Promise(resolve => {
       const pos = this.posiciones();
       const desde = indices.map(i => {
@@ -355,10 +356,10 @@ class Escena {
       });
       const inicio = performance.now();
       const nuevo = this.compuesto(r);
-      nuevo.nacio = inicio + 1000; // aparece después del destello
+      nuevo.nacio = inicio + (op.explota ? 1400 : 1000); // aparece después del destello (o del humo)
       this.entidades = this.entidades.filter((_, i) => !indices.includes(i));
       this.entidades.push(nuevo);
-      this.fusion = { inicio, desde, nuevo, resolve, chispas: false };
+      this.fusion = { inicio, desde, nuevo, resolve, chispas: false, explota: op.explota || null, alExplotar: op.alExplotar || null };
       this.seleccion = null;
     });
   }
@@ -833,14 +834,21 @@ class Escena {
       f.desde.forEach(d => {
         d.ent.giro += dt * (2 + 12 * p);
         const dx = d.x - cx, dy = d.y - cy;
-        const x = cx + (dx * cos - dy * sin) * (1 - k);
-        const y = cy + (dx * sin + dy * cos) * (1 - k);
+        // Si va a explotar, los átomos tiemblan cada vez más
+        const tiembla = f.explota ? p * p * 9 : 0;
+        const x = cx + (dx * cos - dy * sin) * (1 - k) + (Math.random() - 0.5) * tiembla;
+        const y = cy + (dx * sin + dy * cos) * (1 - k) + (Math.random() - 0.5) * tiembla;
         this.dibujarEntidad(d.ent, x, y, d.tam, 1 - 0.55 * p);
       });
       c.restore();
     }
 
     // 2) Chispas
+    if (!f.chispas && e >= 900 && f.explota) {
+      f.chispas = true;
+      this.explotar(cx, cy, f.explota);
+      if (f.alExplotar) f.alExplotar();
+    }
     if (!f.chispas && e >= 900) {
       f.chispas = true;
       const colores = f.desde.flatMap(d => d.ent.tipo === 'atomo' ? [colorDe(d.ent.el), '#7fd1ff'] : d.ent.atomos.map(a => a.color));
@@ -855,9 +863,28 @@ class Escena {
       }
     }
 
-    // 3) Destello
+    // 3) Destello (o bola de fuego si explota)
     const q = (e - 850) / 550;
-    if (q >= 0 && q <= 1) {
+    if (f.explota) {
+      const qq = (e - 880) / 650;
+      if (qq >= 0 && qq <= 1) {
+        const radio = Math.max(1, Math.max(this.w, this.h) * 0.85 * easeOutCubic(Math.min(1, qq * 1.6)));
+        const a = 1 - qq;
+        const g = c.createRadialGradient(cx, cy, 0, cx, cy, radio);
+        if (f.explota === 'luz') {
+          g.addColorStop(0, `rgba(255,255,255,${a})`);
+          g.addColorStop(0.45, `rgba(232,242,255,${0.8 * a})`);
+          g.addColorStop(1, 'rgba(232,242,255,0)');
+        } else {
+          g.addColorStop(0, `rgba(255,255,240,${a})`);
+          g.addColorStop(0.22, `rgba(255,224,102,${0.95 * a})`);
+          g.addColorStop(0.5, `rgba(255,130,30,${0.75 * a})`);
+          g.addColorStop(1, 'rgba(255,80,20,0)');
+        }
+        c.fillStyle = g;
+        c.fillRect(0, 0, this.w, this.h);
+      }
+    } else if (q >= 0 && q <= 1) {
       const radio = Math.max(1, Math.max(this.w, this.h) * 0.7 * easeOutCubic(q));
       const g = c.createRadialGradient(cx, cy, 0, cx, cy, radio);
       g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - q)})`);
@@ -867,10 +894,36 @@ class Escena {
       c.fillRect(0, 0, this.w, this.h);
     }
 
-    if (e >= 1700) {
+    if (e >= (f.explota ? 2000 : 1700)) {
       this.fusion = null;
       f.resolve();
     }
+  }
+
+  // Estallido: chispas de fuego, humo, onda expansiva y un letrero
+  explotar(x, y, tipo) {
+    const colores = tipo === 'luz'
+      ? ['#ffffff', '#f4f8ff', '#d6e8ff', '#fff6d6']
+      : ['#fffbe0', '#ffe066', '#ffb238', '#ff7a1a', '#ff4d1a'];
+    for (let i = 0; i < 110; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 180 + Math.random() * 620;
+      this.particulas.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 260, roce: 0.955, raya: true,
+        vida: 0, max: 0.5 + Math.random() * 0.9, color: colores[i % colores.length], r: 1.4 + Math.random() * 2.4
+      });
+    }
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 30 + Math.random() * 120;
+      this.particulas.push({
+        x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, roce: 0.97,
+        humo: true, vida: 0, max: 1.6 + Math.random() * 1.2, r: 12 + Math.random() * 16,
+        color: tipo === 'luz' ? '#c9ced6' : (i % 3 ? '#4a4440' : '#6b625c')
+      });
+    }
+    this.ondas.push({ x, y, vida: 0, max: 0.55 });
+    this.letreros.push({ texto: tipo === 'luz' ? '¡FLASH!' : '¡BUM!', x, y: y + 30, vida: 0, max: 1.5, color: tipo === 'luz' ? '#ffffff' : '#ff9f1c', tam: 76 });
   }
 
   // Confeti y un letrero que sube (por ejemplo, "+240") al resolver un reto
@@ -891,6 +944,17 @@ class Escena {
   dibujarParticulas(dt) {
     const c = this.ctx;
     this.particulas = this.particulas.filter(p => (p.vida += dt) < p.max);
+    // Onda expansiva: un anillo que crece rápido y se desvanece
+    this.ondas = this.ondas.filter(o => (o.vida += dt) < o.max);
+    this.ondas.forEach(o => {
+      const q = o.vida / o.max;
+      c.globalAlpha = 0.85 * (1 - q);
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = Math.max(1, 14 * (1 - q));
+      c.beginPath();
+      c.arc(o.x, o.y, Math.max(1, Math.max(this.w, this.h) * 0.55 * easeOutCubic(q)), 0, Math.PI * 2);
+      c.stroke();
+    });
     this.particulas.forEach(p => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -899,7 +963,23 @@ class Escena {
       p.vy *= p.roce || 0.97;
       c.globalAlpha = 1 - p.vida / p.max;
       c.fillStyle = p.color;
-      if (p.rect) {
+      if (p.humo) {
+        // Bocanada de humo que crece y se aclara
+        const q = p.vida / p.max;
+        c.globalAlpha = 0.5 * (1 - q) * Math.min(1, p.vida * 6);
+        c.beginPath();
+        c.arc(p.x, p.y, p.r * (1 + q * 1.8), 0, Math.PI * 2);
+        c.fill();
+      } else if (p.raya) {
+        // Chispa con estela
+        c.strokeStyle = p.color;
+        c.lineWidth = p.r;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035);
+        c.stroke();
+      } else if (p.rect) {
         p.ang += p.vang * dt;
         c.save();
         c.translate(p.x, p.y);
@@ -917,8 +997,8 @@ class Escena {
     this.letreros.forEach(l => {
       const q = l.vida / l.max;
       c.globalAlpha = q < 0.75 ? 1 : 1 - (q - 0.75) / 0.25;
-      const tam = Math.max(1, 44 * easeOutBack(Math.min(1, q * 4)));
-      texto(c, l.texto, l.x, l.y - 40 - 70 * easeOutCubic(Math.min(1, q * 1.6)), tam, '#ffd166', true);
+      const tam = Math.max(1, (l.tam || 44) * easeOutBack(Math.min(1, q * 4)));
+      texto(c, l.texto, l.x, l.y - 40 - 70 * easeOutCubic(Math.min(1, q * 1.6)), tam, l.color || '#ffd166', true);
     });
     c.globalAlpha = 1;
   }

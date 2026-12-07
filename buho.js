@@ -9,7 +9,8 @@
 const BUHO_ESTILO = `
 .buho { position: absolute; left: 8px; bottom: var(--abajo, 90px); z-index: 7; width: 96px; height: 134px; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.buho canvas { width: 100%; height: 100%; display: block; }
+/* El lienzo sobresale por arriba de la caja para que quepan los saltos y las plumas sueltas */
+.buho canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 130%; display: block; pointer-events: none; }
 .buho-globo { position: absolute; left: 100px; bottom: 56px; width: max-content; max-width: min(300px, calc(100vw - 220px));
   padding: 8px 12px; border-radius: 14px; background: #fffaf0; color: #1c2228; font: 600 15px/1.3 'Atkinson Hyperlegible', system-ui, sans-serif;
   filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.45)); opacity: 0; transform: translateY(6px) scale(0.96); transform-origin: left bottom;
@@ -57,6 +58,8 @@ class Buho {
     this.ultimoEvento = performance.now() / 1000;
     this.proximoParpadeo = 2;
     this.bostezo = 0;            // segundo en que empezó a bostezar
+    this.tizne = -99;            // segundo de la última explosión (le queda la cara tiznada un rato)
+    this.sueltas = [];           // plumas que se le salen del susto
     this.ahora = 0;
 
     const tocar = () => {
@@ -79,8 +82,9 @@ class Buho {
   reaccionar(tipo, texto, op = {}) {
     const t = this.ahora;
     this.despertar();
-    const dur = { mirar: 1.2, feliz: 1.1, baile: 2.6, no: 0.9 }[tipo] || 1;
+    const dur = { mirar: 1.2, feliz: 1.1, baile: 2.6, no: 0.9, susto: 1.9 }[tipo] || 1;
     this.estado = { tipo, inicio: t, fin: t + dur };
+    if (tipo === 'susto') { this.tizne = t; this.soltoPlumas = false; }
     if (op.mirar) { this.mirarA = op.mirar; this.mirarHasta = t + 2.5; }
     if (texto) this.decir(texto, op.ms);
   }
@@ -95,17 +99,20 @@ class Buho {
 
   // --- Animación ---
   cuadro(t) {
+    const dt = Math.min(0.05, Math.max(0, t - this.ahora));
     this.ahora = t;
     const dpr = window.devicePixelRatio || 1;
     const w = this.caja.clientWidth, h = this.caja.clientHeight;
-    if (!w || !h) return;
-    if (this.canvas.width !== Math.round(w * dpr)) {
+    const H = this.canvas.clientHeight; // un poco más alto que la caja
+    if (!w || !h || !H) return;
+    if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(H * dpr)) {
       this.canvas.width = Math.round(w * dpr);
-      this.canvas.height = Math.round(h * dpr);
+      this.canvas.height = Math.round(H * dpr);
     }
     const c = this.ctx;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, w, h);
+    c.clearRect(0, 0, w, H);
+    c.translate(0, H - h); // el dibujo sigue usando las medidas de la caja
     if (t > this.globoHasta && this.globo.classList.contains('ver')) this.globo.classList.remove('ver');
 
     // Sin eventos: a los 25 s bosteza; a los 50 s se duerme
@@ -117,7 +124,7 @@ class Buho {
     const e = this.estado, q = e.fin > e.inicio ? Math.min(1, (t - e.inicio) / (e.fin - e.inicio)) : 1;
     const activo = t < e.fin ? e.tipo : 'quieto';
 
-    let dy = 0, giro = 0, alas = -0.05 * Math.sin(t * 2), sacude = 0, ojos = 'abiertos';
+    let dy = 0, giro = 0, alas = -0.05 * Math.sin(t * 2), sacude = 0, ojos = 'abiertos', dx = 0, inflado = 1;
     const respira = 1 + (dormido ? 0.025 : 0.015) * Math.sin(t * (dormido ? 1.3 : 2.2));
     if (activo === 'feliz') {
       dy = -Math.abs(Math.sin(q * Math.PI * 2)) * 12;
@@ -133,6 +140,27 @@ class Buho {
       ojos = 'preocupados';
     } else if (activo === 'mirar') {
       dy = -Math.sin(q * Math.PI) * 4;
+    } else if (activo === 'susto') {
+      // Salta del susto, se esponja, abre las alas y tiembla
+      const s = t - e.inicio;
+      dy = s < 0.42 ? -24 * Math.sin(s / 0.42 * Math.PI) : -3 * Math.abs(Math.sin((s - 0.42) * 14)) * Math.max(0, 1 - (s - 0.42) / 0.5);
+      if (s > 0.42) dx = 1.6 * Math.sin(t * 60) * (1 - q);
+      inflado = 1 + 0.1 * (1 - q) * (1 - q);
+      // En lo alto del salto se le salen unas plumas de la cabeza
+      if (!this.soltoPlumas && s >= 0.2) {
+        this.soltoPlumas = true;
+        for (let k = 0; k < 7; k++) {
+          const a = -Math.PI * (0.08 + 0.84 * (k + Math.random() * 0.6) / 7);
+          const x = 50 + 38 * Math.cos(a), y = 50 + 35 * Math.sin(a);
+          this.sueltas.push({
+            x: 50 + (x - 50) * inflado, y: 126 + (y - 126) * inflado + dy,
+            vx: Math.cos(a) * (18 + Math.random() * 14), vy: -12 - Math.random() * 14,
+            ang: a + Math.PI / 2, vang: (Math.random() - 0.5) * 6, fase: Math.random() * 6, vida: 0, max: 2.4 + Math.random()
+          });
+        }
+      }
+      alas = (1.75 + 0.3 * Math.sin(t * 34)) * (1 - Math.max(0, (q - 0.55) / 0.45));
+      ojos = 'asustados';
     }
     if (dormido) ojos = 'dormidos';
     const bostezando = this.bostezo && t - this.bostezo < 1.6;
@@ -157,6 +185,7 @@ class Buho {
     // Pico: se mueve al hablar; muy abierto al bostezar
     let pico = 0;
     if (t < this.hablaHasta) pico = 2.2 * Math.abs(Math.sin(t * 17));
+    if (activo === 'susto') pico = Math.max(pico, 4.5 * (1 - q));
     if (bostezando) pico = 5 * Math.sin(Math.min(1, (t - this.bostezo) / 1.6) * Math.PI);
 
     c.save();
@@ -167,11 +196,15 @@ class Buho {
     c.beginPath();
     c.ellipse(50, 126, 26 * (1 + dy / 60), 3.5, 0, 0, Math.PI * 2);
     c.fill();
-    c.translate(50, 126 + dy);
+    c.save();
+    c.translate(50 + dx, 126 + dy);
     c.rotate(giro);
-    c.scale(1, respira);
+    c.scale(inflado, respira * inflado);
     c.translate(-50, -126);
-    this.dibujar(c, { alas, sacude, ojos, mx, my, pico });
+    const tizne = Math.max(0, Math.min(1, 1 - (t - this.tizne - 1.5) / 4));
+    this.dibujar(c, { alas, sacude, ojos, mx, my, pico, tizne });
+    c.restore();
+    this.dibujarSueltas(c, dt);
     c.restore();
     if (dormido) this.dibujarZetas(c, u, t);
   }
@@ -206,7 +239,34 @@ class Buho {
     return this._plumas;
   }
 
-  dibujar(c, { alas, sacude, ojos, mx, my, pico }) {
+  // Plumas sueltas que flotan y caen meciéndose
+  dibujarSueltas(c, dt) {
+    this.sueltas = this.sueltas.filter(p => (p.vida += dt) < p.max);
+    this.sueltas.forEach(p => {
+      p.vy += 26 * dt;
+      p.vy = Math.min(p.vy, 14);
+      p.vx *= 0.97;
+      p.x += (p.vx + Math.sin(p.vida * 5 + p.fase) * 9) * dt;
+      p.y += p.vy * dt;
+      p.ang += p.vang * dt;
+      c.save();
+      c.globalAlpha = Math.min(1, (p.max - p.vida) * 2);
+      c.translate(p.x, p.y);
+      c.rotate(p.ang + Math.sin(p.vida * 5 + p.fase) * 0.5);
+      c.fillStyle = '#b7ada8';
+      c.beginPath();
+      c.ellipse(0, 0, 1.9, 5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#7d726d';
+      c.lineWidth = 0.6;
+      c.beginPath();
+      c.moveTo(0, -4.5); c.lineTo(0, 6.5);
+      c.stroke();
+      c.restore();
+    });
+  }
+
+  dibujar(c, { alas, sacude, ojos, mx, my, pico, tizne = 0 }) {
     const base = '#8d817c', oscuro = '#6a5f5b', claro = '#b7ada8', blanco = '#f6f1ed';
     const { borde, cara } = this.plumas();
     c.lineCap = 'round';
@@ -348,6 +408,16 @@ class Buho {
     c.ellipse(73, 64, 5, 3, 0, 0, Math.PI * 2);
     c.fill();
 
+    // Tizne de la explosión: manchas oscuras que se van borrando
+    if (tizne > 0) {
+      c.fillStyle = `rgba(48, 40, 37, ${0.5 * tizne})`;
+      [[29, 66, 6, 3.6, 0.3], [70, 63, 5, 3, -0.4], [44, 37, 4, 2.4, 0.2], [61, 72, 3.2, 2, 0], [24, 52, 2.6, 2, 0]].forEach(([x, y, rx, ry, r]) => {
+        c.beginPath();
+        c.ellipse(x, y, rx, ry, r, 0, Math.PI * 2);
+        c.fill();
+      });
+    }
+
     // Ojos
     this.ojo(c, 37, 50, ojos, mx, my, 1);
     this.ojo(c, 63, 50, ojos, mx, my, -1);
@@ -403,6 +473,32 @@ class Buho {
       if (ojos === 'felices') c.arc(x, y + 4, 7.5, Math.PI * 1.15, Math.PI * 1.85);
       else c.arc(x, y - 2, 7.5, Math.PI * 0.15, Math.PI * 0.85);
       c.stroke();
+      c.restore();
+      return;
+    }
+    if (ojos === 'asustados') {
+      // Ojos como platos: blanco grande y pupila chiquita
+      c.fillStyle = '#140c0a';
+      c.beginPath();
+      c.arc(x, y, 13.6, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(x, y, 12, 0, Math.PI * 2);
+      c.fill();
+      const ix = x + mx * 1.5, iy = y + my * 1.5;
+      c.fillStyle = '#a7492b';
+      c.beginPath();
+      c.arc(ix, iy, 4.6, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#0c0706';
+      c.beginPath();
+      c.arc(ix, iy, 2.8, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(ix + 1.3, iy - 1.4, 1.1, 0, Math.PI * 2);
+      c.fill();
       c.restore();
       return;
     }

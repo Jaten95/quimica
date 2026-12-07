@@ -32,6 +32,18 @@
 
   /* ---------- Cámara ---------- */
   #camara { position: relative; height: 60vh; min-height: 320px; background: #05080b; overflow: hidden; }
+  /* Sacudón de la cámara cuando una reacción explota */
+  @keyframes temblor {
+    0%, 100% { transform: none; }
+    12% { transform: translate(-10px, 6px); }
+    26% { transform: translate(9px, -7px); }
+    40% { transform: translate(-7px, -4px); }
+    55% { transform: translate(6px, 5px); }
+    70% { transform: translate(-4px, 2px); }
+    85% { transform: translate(2px, -2px); }
+  }
+  #camara.explota > #video, #camara.explota > #capa { animation: temblor 0.6s linear; }
+  @media (prefers-reduced-motion: reduce) { #camara.explota > #video, #camara.explota > #capa { animation: none; } }
   #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #video.espejo { transform: scaleX(-1); }
   #capa { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -397,14 +409,14 @@
 
 <script src="elementos.js?v=27"></script>
 <script src="reacciones.js?v=27"></script>
-<script src="escena.js?v=27"></script>
+<script src="escena.js?v=28"></script>
 <script src="apariencia.js?v=27"></script>
 <script src="vista.js?v=27"></script>
 <script src="lewis.js?v=27"></script>
 <script src="ar.js?v=27"></script>
 <script src="retos.js?v=27"></script>
 <script src="lector.js?v=27"></script>
-<script src="buho.js?v=29"></script>
+<script src="buho.js?v=30"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -593,6 +605,16 @@
     const nombre = minuscula(c.comun || c.nombre);
     return unaDe(['¡Formaron ' + nombre + '!', '¡Reaccionaron! Es ' + c.formula + ', ' + nombre + '.', '¡Eso es ' + c.formula + '!']);
   }
+
+  // Reacciones que de verdad explotan (o arden muy fuerte) al formarse desde sus elementos
+  const EXPLOSIVOS = {
+    'H₂O': { tipo: 'fuego', dato: 'El hidrógeno y el oxígeno explotan con una chispa, y lo que queda es agua. ¡Así despegaban los transbordadores espaciales!' },
+    'HCl': { tipo: 'fuego', dato: 'El hidrógeno y el cloro explotan con solo la luz del sol. ¡No lo intentes en casa!' },
+    'HF': { tipo: 'fuego', dato: 'El hidrógeno y el flúor explotan aunque estén a oscuras y muy fríos. ¡El flúor es el elemento más reactivo!' },
+    'NaCl': { tipo: 'fuego', dato: 'El sodio arde en el cloro con una llama amarilla muy fuerte… y lo que queda es sal de mesa.' },
+    'KCl': { tipo: 'fuego', dato: 'El potasio reacciona con el cloro todavía más fuerte que el sodio.' },
+    'MgO': { tipo: 'luz', dato: 'El magnesio arde con una luz blanca tan fuerte que no se debe mirar. Se usaba en los flashes de las cámaras antiguas.' }
+  };
 
   function fraseNo(a, b) {
     if (!a || !b) return unaDe(['Mmm… esos no se juntan.', '¡Uy! Eso no forma nada.', 'Esos no combinan.']);
@@ -1069,17 +1091,33 @@
     setTimeout(() => {
       grupos = aplicarCombinacion(grupos, combo);
       guardarMesa();
-      escena.fusionar(combo.r, combo.indices).then(() => {
+      const explosivo = EXPLOSIVOS[combo.r.formula];
+      const op = explosivo ? { explota: explosivo.tipo, alExplotar: () => explotar(explosivo) } : {};
+      escena.fusionar(combo.r, combo.indices, op).then(() => {
         mostrarCompuesto(combo.r, combo.cartas);
         actualizarEstado(combo.r);
-        try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
+        if (!explosivo) try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
         ocupado = false;
         finAnimacion = performance.now();
         const formada = escena.entidades[escena.entidades.length - 1];
-        buho.reaccionar('feliz', fraseFormado(combo.r), { mirar: () => formada });
+        // Después del susto, Bubo cuenta por qué explotó (sin cortar su animación)
+        if (explosivo) buho.decir(explosivo.dato, 9000);
+        else buho.reaccionar('feliz', fraseFormado(combo.r), { mirar: () => formada });
         revisarReto();
       });
     }, retraso);
+  }
+
+  // El estallido: sonido, vibración, sacudón de la cámara y Bubo se asusta
+  function explotar(explosivo) {
+    sonarExplosion();
+    try { if (navigator.vibrate) navigator.vibrate([90, 40, 220]); } catch (e) { /* sin vibración */ }
+    const cam = $('camara');
+    cam.classList.remove('explota');
+    void cam.offsetWidth; // reinicia la animación si explotan dos seguidas
+    cam.classList.add('explota');
+    setTimeout(() => cam.classList.remove('explota'), 700);
+    buho.reaccionar('susto', explosivo.tipo === 'luz' ? '¡Ay, mis ojos!' : unaDe(['¡BUM! ¡Mis plumas!', '¡Uy! ¡Explotó!', '¡BUM! ¡Qué susto!']));
   }
 
   // Tocar el bote quita lo seleccionado
@@ -1515,6 +1553,12 @@
 
   // El sonido se prepara con un toque directo del usuario (iPhone y iPad no dejan crearlo de otra forma)
   let audioRetos = null;
+  const prepararAudio = () => {
+    if (!audioRetos) audioRetos = crearAudio();
+    else if (audioRetos.state === 'suspended') audioRetos.resume();
+  };
+  document.addEventListener('pointerdown', prepararAudio, { passive: true });
+  document.addEventListener('keydown', prepararAudio);
 
   $('reto-abrir').addEventListener('click', () => {
     if (!audioRetos) audioRetos = crearAudio();
@@ -1747,6 +1791,37 @@
       o.start(t);
       o.stop(t + 0.4);
     });
+  }
+
+  // Explosión: ruido que se apaga hacia lo grave, más un golpe sordo
+  function sonarExplosion() {
+    const audio = audioRetos;
+    if (!audio) return;
+    try {
+      const t = audio.currentTime, largo = 1.6;
+      const buf = audio.createBuffer(1, Math.floor(audio.sampleRate * largo), audio.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5);
+      const ruido = audio.createBufferSource();
+      ruido.buffer = buf;
+      const filtro = audio.createBiquadFilter();
+      filtro.type = 'lowpass';
+      filtro.frequency.setValueAtTime(2600, t);
+      filtro.frequency.exponentialRampToValueAtTime(110, t + 1.2);
+      const g = audio.createGain();
+      g.gain.setValueAtTime(0.85, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + largo);
+      ruido.connect(filtro).connect(g).connect(audio.destination);
+      ruido.start(t);
+      const o = audio.createOscillator(), g2 = audio.createGain();
+      o.frequency.setValueAtTime(110, t);
+      o.frequency.exponentialRampToValueAtTime(32, t + 0.5);
+      g2.gain.setValueAtTime(0.8, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      o.connect(g2).connect(audio.destination);
+      o.start(t);
+      o.stop(t + 0.65);
+    } catch (e) { /* sin sonido */ }
   }
 
   function mensajeCamara(err) {

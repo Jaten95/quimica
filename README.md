@@ -24,6 +24,7 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 `buho.js`: un búho propio (Bubo es el nombre científico de los búhos reales), dibujado en canvas con estilo esponjoso (plumas gris-café, cara blanca en forma de corazón y ojos grandes con brillos), que acompaña en el inicio, en química y en la célula. Se para abajo a la izquierda de la cámara con un globo de texto, y la app le deja ese espacio libre.
 
 - Mira y saluda las cartas nuevas, salta cuando algo se forma, niega con la cabeza cuando algo no combina y baila al completar una célula o un reto.
+- Algunas reacciones explotan de verdad al formarse desde sus elementos (H₂O, HCl, HF, NaCl, KCl y MgO): bola de fuego (o fogonazo blanco en el magnesio), chispas, humo, onda expansiva, sacudón de la cámara, sonido y vibración. Bubo salta del susto, se esponja, se le salen plumas, queda tiznado un rato y luego cuenta por qué explotó. El sonido suena después de tocar la pantalla una vez (los navegadores lo piden).
 - Si nadie hace nada, bosteza a los 25 s y se duerme a los 50 s; despierta con cualquier evento.
 - Al tocarlo cuenta un dato curioso de lo último que apareció en el panel.
 - Sus frases son reacciones y datos, no pistas de qué carta poner.
