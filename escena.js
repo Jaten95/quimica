@@ -189,6 +189,7 @@ class Escena {
     this.entidades = [];
     this.fusion = null;
     this.particulas = [];
+    this.letreros = [];
     this.w = 0;
     this.h = 0;
     this.modo = 'bolitas'; // o 'lewis'
@@ -872,19 +873,52 @@ class Escena {
     }
   }
 
+  // Confeti y un letrero que sube (por ejemplo, "+240") al resolver un reto
+  celebrar(x, y, letrero) {
+    const colores = ['#ffd166', '#7fd1ff', '#8fd694', '#ff8fab', '#ffffff', '#c3a6ff'];
+    for (let i = 0; i < 120; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const v = 260 + Math.random() * 520;
+      this.particulas.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 900, roce: 0.985,
+        vida: 0, max: 1.4 + Math.random() * 1.1, color: colores[i % colores.length],
+        r: 3 + Math.random() * 3.5, rect: true, ang: Math.random() * 6, vang: (Math.random() - 0.5) * 14
+      });
+    }
+    if (letrero) this.letreros.push({ texto: letrero, x, y, vida: 0, max: 1.8 });
+  }
+
   dibujarParticulas(dt) {
     const c = this.ctx;
     this.particulas = this.particulas.filter(p => (p.vida += dt) < p.max);
     this.particulas.forEach(p => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= 0.97;
-      p.vy *= 0.97;
+      if (p.g) p.vy += p.g * dt;
+      p.vx *= p.roce || 0.97;
+      p.vy *= p.roce || 0.97;
       c.globalAlpha = 1 - p.vida / p.max;
       c.fillStyle = p.color;
-      c.beginPath();
-      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      c.fill();
+      if (p.rect) {
+        p.ang += p.vang * dt;
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.ang);
+        c.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+        c.restore();
+      } else {
+        c.beginPath();
+        c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        c.fill();
+      }
+    });
+    c.globalAlpha = 1;
+    this.letreros = this.letreros.filter(l => (l.vida += dt) < l.max);
+    this.letreros.forEach(l => {
+      const q = l.vida / l.max;
+      c.globalAlpha = q < 0.75 ? 1 : 1 - (q - 0.75) / 0.25;
+      const tam = Math.max(1, 44 * easeOutBack(Math.min(1, q * 4)));
+      texto(c, l.texto, l.x, l.y - 40 - 70 * easeOutCubic(Math.min(1, q * 1.6)), tam, '#ffd166', true);
     });
     c.globalAlpha = 1;
   }

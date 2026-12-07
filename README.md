@@ -18,6 +18,17 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 - `elementos.js`: datos de los 118 elementos.
 - `reacciones.js`: 193 compuestos reales de 56 elementos, la búsqueda, las pistas y la ecuación de formación.
 
+## Retos
+
+Con «Jugar retos» (arriba del panel) la app describe algo de la vida real («El gas que sacas al exhalar») y hay que formar ese compuesto con las cartas.
+
+- Antes de empezar se elige el nivel (fácil, medio, difícil o mezclado), cuántos retos (5, 10 o 15), el tiempo por reto (sin tiempo, 1 o 2 minutos) y los equipos (sin equipos o de 2 a 4, que juegan por turnos).
+- Al empezar cada reto se limpia la mesa. Cuando se forma el compuesto pedido hay confeti, sonido y puntos: 100, 200 o 300 según el nivel, más hasta la mitad por rapidez. Cada pista resta un 30 %: la primera dice qué elementos lleva y la segunda cuántos de cada uno.
+- «Saltar» o que se acabe el tiempo muestran la respuesta con su ficha en el panel.
+- Al final se ve el marcador, el ganador y la lista de lo que formaron.
+- Sobre la cámara hay un recuadro con el reto, el tiempo y los puntos, para proyectarlo en clase.
+- `retos.js` tiene los 49 retos (15 fáciles, 17 medios y 17 difíciles). Todos se pueden formar con el mazo esencial y, en realidad aumentada, con sus copias.
+
 ## Realidad aumentada
 
 Con el botón del cubo (arriba a la derecha) cada carta sobre la mesa muestra su átomo o molécula en 3D, parado encima de la carta; si mueves la carta o la cámara, la figura la sigue.

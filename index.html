@@ -161,6 +161,77 @@
   .chip .quitar { color: var(--tinta-suave); }
   .nota { font-size: 13px; color: var(--tinta-suave); margin: 22px 0 0; }
 
+  /* ---------- Retos ---------- */
+  .boton {
+    padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 15px;
+    border: 1px solid var(--linea); background: var(--pizarra); color: var(--tinta);
+  }
+  .boton.principal { background: var(--reactivo); border-color: var(--reactivo); color: #10161c; font-weight: 700; }
+  .boton.leve { background: none; border: 0; padding: 6px 0; color: var(--tinta-suave); text-decoration: underline; }
+  .reto-abrir {
+    display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 22px; padding: 12px 16px;
+    border-radius: 10px; border: 1px solid var(--reactivo); background: rgba(255, 209, 102, 0.1);
+    color: var(--reactivo); font-weight: 700; font-size: 17px; cursor: pointer; text-align: left;
+  }
+  .reto-abrir svg { width: 26px; height: 26px; flex: none; }
+  .reto-abrir span { color: var(--tinta-suave); font-weight: 400; font-size: 14px; margin-left: auto; }
+  .reto-abrir[hidden] { display: none; }
+  .reto {
+    margin: 0 0 22px; padding: 14px 16px 12px; border-radius: 10px;
+    background: var(--pizarra-alta); border: 1px solid var(--linea); border-left: 4px solid var(--reactivo);
+  }
+  .reto[hidden] { display: none; }
+  .reto-cabeza { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--tinta-suave); }
+  .reto-cabeza b { color: var(--reactivo); font-family: var(--tabla); font-size: 22px; line-height: 1; }
+  .reto-pista { font-size: 21px; line-height: 1.3; font-weight: 700; margin: 8px 0 6px; max-width: 40ch; }
+  .reto-ayuda { margin: 4px 0 0; color: var(--vidrio); }
+  .reto-resultado { margin: 10px 0 0; font-size: 17px; font-weight: 700; }
+  .reto-resultado.bien { color: #8fd694; }
+  .reto-resultado.mal { color: #ffb4a6; }
+  .reto-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .reto-botones .boton.leve { margin-left: auto; }
+  .reto-marcador { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .equipo { padding: 4px 12px; border-radius: 999px; background: var(--pizarra); font-size: 14px; border: 1px solid var(--linea); }
+  .equipo b { font-family: var(--tabla); font-size: 18px; margin-left: 4px; }
+  .equipo.turno { border-color: var(--reactivo); color: var(--reactivo); }
+
+  /* Recuadro del reto sobre la cámara (se ve al proyectar) */
+  #reto-chip {
+    position: absolute; top: 12px; left: 14px; z-index: 6; max-width: calc(100% - 270px); min-width: 180px;
+    padding: 8px 12px; border-radius: 10px; border-left: 3px solid var(--reactivo);
+    background: rgba(12, 20, 28, 0.82); backdrop-filter: blur(6px);
+  }
+  #reto-chip[hidden] { display: none; }
+  #reto-chip p { margin: 0; }
+  .chip-arriba { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--tinta-suave); }
+  .chip-tiempo { font-family: var(--tabla); font-weight: 700; font-size: 24px; color: #fff; line-height: 1; }
+  #reto-chip.urgente .chip-tiempo { color: #ff8a7a; }
+  .chip-pista { font-size: 15px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .chip-pista.bien { color: #8fd694; }
+  #camara.en-reto .marca { display: none; }
+  body.jugando #bienvenida { display: none; } /* durante el juego el panel muestra el reto y la mesa */
+  @media (max-width: 480px) { #reto-chip { max-width: calc(100% - 80px); min-width: 0; } }
+
+  /* Ventanas de los retos */
+  .dialogo {
+    width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px 22px;
+    border: 1px solid var(--linea); border-radius: 14px; background: var(--pizarra); color: var(--tinta);
+  }
+  .dialogo::backdrop { background: rgba(0, 0, 0, 0.6); }
+  .dialogo h2 { font-family: var(--tabla); font-size: 32px; margin: 0 0 4px; }
+  .dialogo h3 { font-size: 15px; color: var(--tinta-suave); margin: 18px 0 6px; }
+  .dialogo ul { margin: 0; padding-left: 18px; }
+  .dialogo li { margin: 3px 0; }
+  .opciones { border: 0; margin: 14px 0 0; padding: 0; }
+  .opciones legend { font-size: 14px; color: var(--tinta-suave); padding: 0; margin-bottom: 6px; }
+  .opciones div { display: flex; flex-wrap: wrap; gap: 6px; }
+  .opciones label { position: relative; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--linea); cursor: pointer; }
+  .opciones input { position: absolute; opacity: 0; pointer-events: none; }
+  .opciones label:has(input:checked) { background: var(--reactivo); border-color: var(--reactivo); color: #10161c; font-weight: 700; }
+  .opciones label:has(input:focus-visible) { outline: 2px solid var(--llama); outline-offset: 2px; }
+  .dialogo-botones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+  .final-ganador { font-size: 18px; margin: 4px 0 0; }
+
   /* Tablet o computador en horizontal: cámara a la izquierda, información a la derecha */
   @media (min-width: 760px) and (orientation: landscape) {
     .app { grid-template-columns: minmax(0, 1.45fr) minmax(360px, 1fr); height: 100vh; height: 100dvh; }
@@ -175,6 +246,10 @@
     <video id="video" playsinline muted autoplay></video>
     <canvas id="capa" aria-hidden="true"></canvas>
     <p class="marca">Tabla periódica QR</p>
+    <div id="reto-chip" aria-hidden="true" hidden>
+      <div class="chip-arriba"><span id="chip-info"></span><span id="chip-tiempo" class="chip-tiempo"></span></div>
+      <p id="chip-pista" class="chip-pista"></p>
+    </div>
     <div class="acciones">
       <button id="cambiar" class="accion icono" type="button" aria-label="Cambiar cámara" title="Cambiar cámara">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -225,6 +300,14 @@
   </main>
 
   <aside id="panel">
+    <button id="reto-abrir" class="reto-abrir" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/>
+        <path d="M12 13v4"/><path d="M8.5 20h7"/><path d="M10 17h4l.5 3h-5z"/>
+      </svg>
+      Jugar retos <span>Formen lo que se describe</span>
+    </button>
+    <section id="reto" class="reto" aria-live="polite" hidden></section>
     <section id="bienvenida" class="bienvenida">
       <h1>Junta elementos y mira qué se forma</h1>
       <p>Pon una carta frente a la cámara. Cuando las cartas de la mesa forman un compuesto real, se combinan solas.</p>
@@ -257,14 +340,62 @@
   </aside>
 </div>
 
-<script src="elementos.js?v=22"></script>
-<script src="reacciones.js?v=22"></script>
-<script src="escena.js?v=22"></script>
-<script src="apariencia.js?v=22"></script>
-<script src="vista.js?v=22"></script>
-<script src="lewis.js?v=22"></script>
-<script src="ar.js?v=22"></script>
-<script src="lector.js?v=22"></script>
+<dialog id="reto-config" class="dialogo">
+  <form method="dialog">
+    <h2>Retos</h2>
+    <p class="ayuda">Cada reto describe algo de la vida real. Formen ese compuesto con las cartas. Al empezar cada reto se limpia la mesa.</p>
+    <fieldset class="opciones"><legend>Nivel</legend><div>
+      <label><input type="radio" name="nivel" value="1">Fácil</label>
+      <label><input type="radio" name="nivel" value="2">Medio</label>
+      <label><input type="radio" name="nivel" value="3">Difícil</label>
+      <label><input type="radio" name="nivel" value="mezclado">Mezclado</label>
+    </div></fieldset>
+    <fieldset class="opciones"><legend>Cuántos retos</legend><div>
+      <label><input type="radio" name="cantidad" value="5">5</label>
+      <label><input type="radio" name="cantidad" value="10">10</label>
+      <label><input type="radio" name="cantidad" value="15">15</label>
+    </div></fieldset>
+    <fieldset class="opciones"><legend>Tiempo por reto</legend><div>
+      <label><input type="radio" name="tiempo" value="0">Sin tiempo</label>
+      <label><input type="radio" name="tiempo" value="60">1 minuto</label>
+      <label><input type="radio" name="tiempo" value="120">2 minutos</label>
+    </div></fieldset>
+    <fieldset class="opciones"><legend>Equipos (juegan por turnos)</legend><div>
+      <label><input type="radio" name="equipos" value="1">Sin equipos</label>
+      <label><input type="radio" name="equipos" value="2">2</label>
+      <label><input type="radio" name="equipos" value="3">3</label>
+      <label><input type="radio" name="equipos" value="4">4</label>
+    </div></fieldset>
+    <div class="dialogo-botones">
+      <button class="boton" value="cancelar">Cancelar</button>
+      <button class="boton principal" value="empezar">Empezar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="reto-final" class="dialogo">
+  <form method="dialog">
+    <h2 id="final-titulo"></h2>
+    <p id="final-ganador" class="final-ganador"></p>
+    <div id="final-equipos" class="reto-marcador"></div>
+    <h3 id="final-subtitulo">Lo que formaron</h3>
+    <ul id="final-lista"></ul>
+    <div class="dialogo-botones">
+      <button class="boton" value="cerrar">Cerrar</button>
+      <button class="boton principal" value="otra">Jugar otra vez</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="elementos.js?v=23"></script>
+<script src="reacciones.js?v=23"></script>
+<script src="escena.js?v=23"></script>
+<script src="apariencia.js?v=23"></script>
+<script src="vista.js?v=23"></script>
+<script src="lewis.js?v=23"></script>
+<script src="ar.js?v=23"></script>
+<script src="retos.js?v=23"></script>
+<script src="lector.js?v=23"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -378,6 +509,7 @@
 
   function guardarMesa() {
     try { localStorage.setItem(CLAVE_MESA, JSON.stringify({ v: 2, grupos })); } catch (e) { /* sin almacenamiento */ }
+    setTimeout(revisarReto, 0); // ¿se formó lo que pide el reto?
   }
 
   // --- Utilidades de la interfaz ---
@@ -889,6 +1021,7 @@
         try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* sin vibración */ }
         ocupado = false;
         finAnimacion = performance.now();
+        revisarReto();
       });
     }, retraso);
   }
@@ -1136,14 +1269,17 @@
     ejecutarFusion(combo, 700);
   }
 
-  $('limpiar').addEventListener('click', () => {
-    if (ocupado) return;
+  function limpiarMesa() {
     ocultarAviso();
     retirar(cartasDe(grupos));
     grupos = [];
     cercania.clear();
     guardarMesa();
     reconstruir();
+  }
+
+  $('limpiar').addEventListener('click', () => {
+    if (!ocupado) limpiarMesa();
   });
 
   reconstruir();
@@ -1317,6 +1453,246 @@
   });
 
   try { ponerAR(localStorage.getItem('quimica.ar') === '1'); } catch (e) { ponerAR(false); }
+
+  // --- Retos ---
+  // Una pista de la vida real (retos.js) y hay que formar ese compuesto con las cartas.
+  // Puntos por nivel y por rapidez; las pistas restan. Con equipos, juegan por turnos.
+  const CLAVE_RETOS = 'quimica.retos';
+  let juego = null;
+
+  const turnoDe = j => (j.equipos > 1 ? j.i % j.equipos : 0);
+  const reloj = seg => Math.floor(seg / 60) + ':' + String(Math.floor(seg % 60)).padStart(2, '0');
+  const restante = () => (juego && juego.limite ? juego.limite - (performance.now() - juego.actual.inicio) / 1000 : null);
+  const nombreDe = s => minuscula(porSimbolo[s].nombre);
+
+  function opcionesGuardadas() {
+    const base = { nivel: '1', cantidad: '5', tiempo: '60', equipos: '1' };
+    try { return { ...base, ...JSON.parse(localStorage.getItem(CLAVE_RETOS) || '{}') }; } catch (e) { return base; }
+  }
+
+  // El sonido se prepara con un toque directo del usuario (iPhone y iPad no dejan crearlo de otra forma)
+  let audioRetos = null;
+
+  $('reto-abrir').addEventListener('click', () => {
+    if (!audioRetos) audioRetos = crearAudio();
+    else if (audioRetos.state === 'suspended') audioRetos.resume();
+    const op = opcionesGuardadas();
+    const form = $('reto-config').querySelector('form');
+    Object.entries(op).forEach(([k, v]) => {
+      const r = form.querySelector(`input[name="${k}"][value="${v}"]`);
+      if (r) r.checked = true;
+    });
+    $('reto-config').showModal();
+  });
+
+  $('reto-config').addEventListener('close', () => {
+    if ($('reto-config').returnValue !== 'empezar') return;
+    const form = $('reto-config').querySelector('form');
+    const op = {};
+    ['nivel', 'cantidad', 'tiempo', 'equipos'].forEach(k => { op[k] = form.querySelector(`input[name="${k}"]:checked`).value; });
+    try { localStorage.setItem(CLAVE_RETOS, JSON.stringify(op)); } catch (e) { /* sin almacenamiento */ }
+    empezarJuego(op);
+  });
+
+  function empezarJuego(op) {
+    const equipos = +op.equipos;
+    juego = {
+      lista: elegirRetos(op.nivel === 'mezclado' ? 'mezclado' : +op.nivel, +op.cantidad),
+      i: -1,
+      limite: +op.tiempo,
+      equipos,
+      puntos: new Array(equipos).fill(0),
+      logros: []
+    };
+    $('reto-abrir').hidden = true;
+    $('reto').hidden = false;
+    $('reto-chip').hidden = false;
+    $('camara').classList.add('en-reto');
+    document.body.classList.add('jugando');
+    clearInterval(juego.reloj);
+    juego.reloj = setInterval(tic, 250);
+    siguienteReto();
+  }
+
+  function siguienteReto() {
+    if (!juego) return;
+    if (ocupado) { setTimeout(siguienteReto, 300); return; }
+    juego.i++;
+    if (juego.i >= juego.lista.length) { terminarJuego(); return; }
+    const reto = juego.lista[juego.i];
+    juego.actual = { reto, c: COMPUESTOS.find(c => c.formula === reto.formula), pistas: 0, inicio: performance.now(), estado: 'jugando' };
+    limpiarMesa();
+    $('panel').scrollTop = 0;
+    pintarReto();
+  }
+
+  function tic() {
+    if (!juego || !juego.actual) return;
+    const a = juego.actual, r = restante();
+    const tiempo = $('chip-tiempo');
+    if (a.estado === 'jugando' && r !== null) {
+      tiempo.textContent = reloj(Math.max(0, Math.ceil(r)));
+      $('reto-chip').classList.toggle('urgente', r <= 10);
+      if (r <= 0) terminarReto('agotado');
+    } else if (a.estado === 'jugando') {
+      tiempo.textContent = '';
+    }
+  }
+
+  // ¿Se formó en la mesa lo que pide el reto?
+  function revisarReto() {
+    if (!juego || !juego.actual || juego.actual.estado !== 'jugando' || ocupado) return;
+    const i = grupos.findIndex(g => g.length > 1 && buscarCompuesto(conteoDe(g)) === juego.actual.c);
+    if (i < 0) return;
+    const a = juego.actual;
+    a.ganados = puntosReto(a.reto.nivel, a.pistas, restante() || 0, juego.limite);
+    juego.puntos[turnoDe(juego)] += a.ganados;
+    juego.logros.push({ c: a.c, puntos: a.ganados, equipo: turnoDe(juego) });
+    const e = escena.entidades[i];
+    escena.celebrar(e && e.x !== undefined ? e.x : escena.w / 2, e && e.y !== undefined ? e.y : escena.h / 2, '+' + a.ganados);
+    sonar(true);
+    try { if (navigator.vibrate) navigator.vibrate([60, 40, 120]); } catch (err) { /* sin vibración */ }
+    terminarReto('resuelto');
+  }
+
+  function terminarReto(como) {
+    const a = juego.actual;
+    if (a.estado !== 'jugando') return;
+    a.estado = como;
+    if (como !== 'resuelto') {
+      if (como === 'agotado') sonar(false);
+      mostrarCompuesto(a.c); // la respuesta, con su ficha, para aprender
+    }
+    pintarReto();
+  }
+
+  function pintarReto() {
+    if (!juego || !juego.actual) return;
+    const a = juego.actual, r = a.reto, c = a.c, n = juego.lista.length;
+    const equipo = juego.equipos > 1 ? 'Turno del equipo ' + (turnoDe(juego) + 1) : '';
+    const caja = $('reto');
+    caja.replaceChildren();
+
+    const cabeza = crear('div', 'reto-cabeza');
+    cabeza.append(crear('span', '', 'Reto ' + (juego.i + 1) + ' de ' + n + ' · ' + NIVELES_RETO[r.nivel] + (equipo ? ' · ' + equipo : '')));
+    const puntos = crear('span', '', juego.equipos > 1 ? '' : 'Puntos ');
+    if (juego.equipos === 1) puntos.append(crear('b', '', String(juego.puntos[0])));
+    cabeza.append(puntos);
+    caja.append(cabeza, crear('p', 'reto-pista', r.pista));
+
+    const elementos = Object.keys(c.receta);
+    if (a.pistas >= 1) caja.append(crear('p', 'reto-ayuda', 'Lleva ' + listaY(elementos.map(nombreDe)) + '.'));
+    if (a.pistas >= 2) caja.append(crear('p', 'reto-ayuda', 'Cuántos: ' + listaY(elementos.map(s => c.receta[s] + ' de ' + nombreDe(s))) + '.'));
+
+    const botones = crear('div', 'reto-botones');
+    const boton = (texto, clase, accion) => {
+      const b = crear('button', 'boton' + (clase ? ' ' + clase : ''), texto);
+      b.type = 'button';
+      b.addEventListener('click', accion);
+      botones.append(b);
+      return b;
+    };
+    if (a.estado === 'jugando') {
+      if (a.pistas < 2) boton(a.pistas ? 'Otra pista (−30 %)' : 'Pista (−30 %)', '', () => { a.pistas++; pintarReto(); });
+      boton('Saltar', '', () => terminarReto('saltado'));
+    } else {
+      const res = a.estado === 'resuelto'
+        ? crear('p', 'reto-resultado bien', '¡Lo lograron! ' + c.formula + ', ' + minuscula(c.nombre) + '. +' + a.ganados + ' puntos')
+        : crear('p', 'reto-resultado mal', (a.estado === 'agotado' ? 'Se acabó el tiempo. ' : '') + 'Era ' + c.formula + ', ' + minuscula(c.nombre) + '.');
+      caja.append(res);
+      boton(juego.i + 1 < n ? 'Siguiente reto' : 'Ver resultados', 'principal', siguienteReto);
+    }
+    boton('Terminar juego', 'leve', terminarJuego);
+    caja.append(botones);
+
+    if (juego.equipos > 1) {
+      const marcador = crear('div', 'reto-marcador');
+      juego.puntos.forEach((p, k) => {
+        const e = crear('span', 'equipo' + (k === turnoDe(juego) ? ' turno' : ''), 'Equipo ' + (k + 1));
+        e.append(crear('b', '', String(p)));
+        marcador.append(e);
+      });
+      caja.append(marcador);
+    }
+
+    // Recuadro sobre la cámara
+    $('chip-info').textContent = 'Reto ' + (juego.i + 1) + '/' + n + (equipo ? ' · Equipo ' + (turnoDe(juego) + 1) : '') +
+      ' · ' + (juego.equipos > 1 ? juego.puntos[turnoDe(juego)] : juego.puntos[0]) + ' pts';
+    const pista = $('chip-pista');
+    pista.className = 'chip-pista' + (a.estado === 'resuelto' ? ' bien' : '');
+    pista.textContent = a.estado === 'jugando' ? r.pista
+      : a.estado === 'resuelto' ? '¡Lo lograron! ' + c.formula + ' +' + a.ganados
+      : 'Era ' + c.formula + ', ' + minuscula(c.nombre);
+    if (a.estado !== 'jugando') { $('chip-tiempo').textContent = ''; $('reto-chip').classList.remove('urgente'); }
+    tic();
+  }
+
+  function terminarJuego() {
+    if (!juego) return;
+    clearInterval(juego.reloj);
+    const j = juego;
+    juego = null;
+    $('reto').hidden = true;
+    $('reto-chip').hidden = true;
+    $('camara').classList.remove('en-reto');
+    document.body.classList.remove('jugando');
+    $('reto-abrir').hidden = false;
+
+    const jugados = Math.min(j.lista.length, j.i + 1);
+    $('final-titulo').textContent = '¡Terminaron!';
+    const lista = $('final-lista');
+    lista.replaceChildren(...j.logros.map(l => crear('li', '', l.c.formula + ', ' + minuscula(l.c.nombre) + ' (+' + l.puntos + (j.equipos > 1 ? ', equipo ' + (l.equipo + 1) : '') + ')')));
+    if (!j.logros.length) lista.append(crear('li', '', 'Ningún compuesto esta vez.'));
+    const equipos = $('final-equipos');
+    equipos.replaceChildren();
+    if (j.equipos > 1) {
+      const mejor = Math.max(...j.puntos);
+      const ganadores = j.puntos.map((p, k) => (p === mejor ? k + 1 : 0)).filter(Boolean);
+      $('final-ganador').textContent = mejor === 0 ? 'Nadie sumó puntos esta vez.'
+        : ganadores.length > 1 ? '¡Empate entre los equipos ' + listaY(ganadores.map(String)) + ' con ' + mejor + ' puntos!'
+        : '¡Ganó el equipo ' + ganadores[0] + ' con ' + mejor + ' puntos!';
+      j.puntos.forEach((p, k) => {
+        const e = crear('span', 'equipo' + (p === mejor && mejor > 0 ? ' turno' : ''), 'Equipo ' + (k + 1));
+        e.append(crear('b', '', String(p)));
+        equipos.append(e);
+      });
+    } else {
+      $('final-ganador').textContent = 'Resolvieron ' + j.logros.length + ' de ' + jugados + ' retos y sumaron ' + j.puntos[0] + ' puntos.';
+    }
+    $('reto-final').showModal();
+  }
+
+  $('reto-final').addEventListener('close', () => {
+    if ($('reto-final').returnValue === 'otra') $('reto-abrir').click();
+  });
+
+  // Sonidos cortos: acorde que sube al acertar, dos notas que bajan si se acaba el tiempo
+  function crearAudio() {
+    try {
+      const Contexto = window.AudioContext || window.webkitAudioContext;
+      const audio = Contexto ? new Contexto() : null;
+      if (audio && audio.state === 'suspended') audio.resume();
+      return audio;
+    } catch (e) { return null; }
+  }
+
+  function sonar(bien) {
+    const audio = audioRetos;
+    if (!audio) return;
+    const notas = bien ? [523.25, 659.25, 783.99, 1046.5] : [392, 311.13];
+    notas.forEach((f, k) => {
+      const t = audio.currentTime + k * (bien ? 0.09 : 0.22);
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = bien ? 'triangle' : 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (bien ? 0.35 : 0.3));
+      o.connect(g).connect(audio.destination);
+      o.start(t);
+      o.stop(t + 0.4);
+    });
+  }
 
   function mensajeCamara(err) {
     if (err && err.name === 'NotAllowedError') return 'Permite el uso de la cámara en el navegador para leer las cartas.';
