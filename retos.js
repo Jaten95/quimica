@@ -1,7 +1,22 @@
-// Retos: una pista de la vida real y hay que formar el compuesto con las cartas.
+// Retos: la app pide un compuesto y hay que formarlo con las cartas.
+// Dos tipos: por nombre ("Cloruro de sodio") o por descripción de la vida real ("Le da sabor a la comida…").
 // Todos se pueden formar con el mazo esencial de tarjetas.html (y con sus copias para realidad aumentada:
 // como mucho 6 cartas del mismo elemento).
 // nivel: 1 fácil, 2 medio, 3 difícil.
+
+// Por nombre. Fácil: el nombre dice los elementos y cuántos (o es muy conocido).
+// Medio: hay que saber la valencia o la fórmula de un compuesto famoso. Difícil: ácidos, sales con oxígeno y orgánicos.
+const RETOS_NOMBRE = {
+  1: ['H₂O', 'H₂', 'O₂', 'N₂', 'Cl₂', 'CO', 'CO₂', 'NO', 'NO₂', 'SO₂', 'SO₃', 'SiO₂', 'CS₂', 'CCl₄',
+    'NaCl', 'KCl', 'HCl', 'MgO', 'CaO', 'ZnO', 'FeO', 'CuO', 'ZnS', 'FeS', 'NaH'],
+  2: ['O₃', 'NH₃', 'CH₄', 'H₂O₂', 'H₂S', 'CaCl₂', 'MgCl₂', 'CuCl₂', 'ZnCl₂', 'Na₂O', 'K₂O', 'Cu₂O', 'NaOH',
+    'KOH', 'Al₂O₃', 'Fe₂O₃', 'AlCl₃', 'FeCl₃', 'CaH₂', 'Mg₃N₂', 'Cu₂S', 'FeS₂', 'SiC', 'N₂O', 'HClO', 'NaClO'],
+  3: ['H₂SO₄', 'HNO₃', 'H₂CO₃', 'H₃PO₄', 'CaCO₃', 'Na₂CO₃', 'NaHCO₃', 'K₂CO₃', 'MgCO₃', 'CaSO₄', 'CuSO₄',
+    'Na₂SO₄', 'MgSO₄', 'ZnSO₄', 'KNO₃', 'NaNO₃', 'Ca(NO₃)₂', 'Na₃PO₄', 'Ca(OH)₂', 'Mg(OH)₂', 'Al(OH)₃',
+    'NH₄Cl', 'CH₃OH', 'C₂H₅OH', 'C₂H₆', 'CH₃COOH', 'C₆H₆', 'Ca(ClO)₂']
+};
+
+// Por descripción (también se muestran como dato curioso al formar el compuesto)
 const RETOS = [
   // --- Fácil ---
   { formula: 'H₂O', nivel: 1, pista: 'Sin ella no hay vida: la tomas todos los días y cubre casi tres cuartas partes de la Tierra.' },
@@ -69,12 +84,20 @@ function puntosReto(nivel, pistas, restante, limite) {
   return Math.round(base) + rapidez;
 }
 
-// Elige 'cuantos' retos al azar del nivel pedido ('mezclado': de fácil a difícil)
-function elegirRetos(nivel, cuantos) {
+// Dato de la vida real de un compuesto, si lo hay
+function datoDe(formula) {
+  const r = RETOS.find(x => x.formula === formula);
+  return r ? r.pista : '';
+}
+
+// Elige 'cuantos' retos al azar del tipo ('nombre' o 'descripcion') y nivel pedidos ('mezclado': de fácil a difícil)
+function elegirRetos(tipo, nivel, cuantos) {
+  const todos = tipo === 'descripcion' ? RETOS
+    : [1, 2, 3].flatMap(n => RETOS_NOMBRE[n].map(formula => ({ formula, nivel: n })));
   const barajar = lista => lista.map(r => [Math.random(), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  if (nivel !== 'mezclado') return barajar(RETOS.filter(r => r.nivel === nivel)).slice(0, cuantos);
+  if (nivel !== 'mezclado') return barajar(todos.filter(r => r.nivel === nivel)).slice(0, cuantos);
   // Un tercio de cada nivel (el sobrante, al medio): 10 → 3 fáciles, 4 medios y 3 difíciles
-  const porNivel = [1, 2, 3].map(n => barajar(RETOS.filter(r => r.nivel === n)));
+  const porNivel = [1, 2, 3].map(n => barajar(todos.filter(r => r.nivel === n)));
   const tercio = Math.floor(cuantos / 3);
   return [...porNivel[0].slice(0, tercio), ...porNivel[1].slice(0, cuantos - 2 * tercio), ...porNivel[2].slice(0, tercio)];
 }

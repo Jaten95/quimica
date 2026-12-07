@@ -184,6 +184,10 @@
   .reto-cabeza { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--tinta-suave); }
   .reto-cabeza b { color: var(--reactivo); font-family: var(--tabla); font-size: 22px; line-height: 1; }
   .reto-pista { font-size: 21px; line-height: 1.3; font-weight: 700; margin: 8px 0 6px; max-width: 40ch; }
+  .reto-pide { margin: 10px 0 0; font-size: 14px; color: var(--tinta-suave); }
+  .reto-nombre { font-family: var(--tabla); font-size: 40px; font-weight: 700; line-height: 1.05; margin: 2px 0 4px; }
+  .reto-comun { margin: 0 0 4px; color: var(--tinta-suave); }
+  .reto-dato { margin: 6px 0 0; color: var(--tinta-suave); max-width: 46ch; }
   .reto-ayuda { margin: 4px 0 0; color: var(--vidrio); }
   .reto-resultado { margin: 10px 0 0; font-size: 17px; font-weight: 700; }
   .reto-resultado.bien { color: #8fd694; }
@@ -305,7 +309,7 @@
         <path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/>
         <path d="M12 13v4"/><path d="M8.5 20h7"/><path d="M10 17h4l.5 3h-5z"/>
       </svg>
-      Jugar retos <span>Formen lo que se describe</span>
+      Jugar retos <span>Formen el compuesto que se pide</span>
     </button>
     <section id="reto" class="reto" aria-live="polite" hidden></section>
     <section id="bienvenida" class="bienvenida">
@@ -343,7 +347,11 @@
 <dialog id="reto-config" class="dialogo">
   <form method="dialog">
     <h2>Retos</h2>
-    <p class="ayuda">Cada reto describe algo de la vida real. Formen ese compuesto con las cartas. Al empezar cada reto se limpia la mesa.</p>
+    <p class="ayuda">Cada reto pide un compuesto. Formen ese compuesto con las cartas. Al empezar cada reto se limpia la mesa.</p>
+    <fieldset class="opciones"><legend>Tipo de reto</legend><div>
+      <label><input type="radio" name="tipo" value="nombre">Por su nombre</label>
+      <label><input type="radio" name="tipo" value="descripcion">Por una descripción</label>
+    </div></fieldset>
     <fieldset class="opciones"><legend>Nivel</legend><div>
       <label><input type="radio" name="nivel" value="1">Fácil</label>
       <label><input type="radio" name="nivel" value="2">Medio</label>
@@ -387,15 +395,15 @@
   </form>
 </dialog>
 
-<script src="elementos.js?v=23"></script>
-<script src="reacciones.js?v=23"></script>
-<script src="escena.js?v=23"></script>
-<script src="apariencia.js?v=23"></script>
-<script src="vista.js?v=23"></script>
-<script src="lewis.js?v=23"></script>
-<script src="ar.js?v=23"></script>
-<script src="retos.js?v=23"></script>
-<script src="lector.js?v=23"></script>
+<script src="elementos.js?v=24"></script>
+<script src="reacciones.js?v=24"></script>
+<script src="escena.js?v=24"></script>
+<script src="apariencia.js?v=24"></script>
+<script src="vista.js?v=24"></script>
+<script src="lewis.js?v=24"></script>
+<script src="ar.js?v=24"></script>
+<script src="retos.js?v=24"></script>
+<script src="lector.js?v=24"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -1466,7 +1474,7 @@
   const nombreDe = s => minuscula(porSimbolo[s].nombre);
 
   function opcionesGuardadas() {
-    const base = { nivel: '1', cantidad: '5', tiempo: '60', equipos: '1' };
+    const base = { tipo: 'nombre', nivel: '1', cantidad: '5', tiempo: '60', equipos: '1' };
     try { return { ...base, ...JSON.parse(localStorage.getItem(CLAVE_RETOS) || '{}') }; } catch (e) { return base; }
   }
 
@@ -1489,7 +1497,7 @@
     if ($('reto-config').returnValue !== 'empezar') return;
     const form = $('reto-config').querySelector('form');
     const op = {};
-    ['nivel', 'cantidad', 'tiempo', 'equipos'].forEach(k => { op[k] = form.querySelector(`input[name="${k}"]:checked`).value; });
+    ['tipo', 'nivel', 'cantidad', 'tiempo', 'equipos'].forEach(k => { op[k] = form.querySelector(`input[name="${k}"]:checked`).value; });
     try { localStorage.setItem(CLAVE_RETOS, JSON.stringify(op)); } catch (e) { /* sin almacenamiento */ }
     empezarJuego(op);
   });
@@ -1497,7 +1505,8 @@
   function empezarJuego(op) {
     const equipos = +op.equipos;
     juego = {
-      lista: elegirRetos(op.nivel === 'mezclado' ? 'mezclado' : +op.nivel, +op.cantidad),
+      tipo: op.tipo,
+      lista: elegirRetos(op.tipo, op.nivel === 'mezclado' ? 'mezclado' : +op.nivel, +op.cantidad),
       i: -1,
       limite: +op.tiempo,
       equipos,
@@ -1578,7 +1587,13 @@
     const puntos = crear('span', '', juego.equipos > 1 ? '' : 'Puntos ');
     if (juego.equipos === 1) puntos.append(crear('b', '', String(juego.puntos[0])));
     cabeza.append(puntos);
-    caja.append(cabeza, crear('p', 'reto-pista', r.pista));
+    caja.append(cabeza);
+    if (juego.tipo === 'nombre') {
+      caja.append(crear('p', 'reto-pide', 'Formen:'), crear('p', 'reto-nombre', c.nombre));
+      if (c.comun) caja.append(crear('p', 'reto-comun', 'También se conoce como ' + c.comun + '.'));
+    } else {
+      caja.append(crear('p', 'reto-pista', r.pista));
+    }
 
     const elementos = Object.keys(c.receta);
     if (a.pistas >= 1) caja.append(crear('p', 'reto-ayuda', 'Lleva ' + listaY(elementos.map(nombreDe)) + '.'));
@@ -1600,6 +1615,8 @@
         ? crear('p', 'reto-resultado bien', '¡Lo lograron! ' + c.formula + ', ' + minuscula(c.nombre) + '. +' + a.ganados + ' puntos')
         : crear('p', 'reto-resultado mal', (a.estado === 'agotado' ? 'Se acabó el tiempo. ' : '') + 'Era ' + c.formula + ', ' + minuscula(c.nombre) + '.');
       caja.append(res);
+      const dato = juego.tipo === 'nombre' ? datoDe(c.formula) : '';
+      if (dato) caja.append(crear('p', 'reto-dato', 'Dato: ' + dato));
       boton(juego.i + 1 < n ? 'Siguiente reto' : 'Ver resultados', 'principal', siguienteReto);
     }
     boton('Terminar juego', 'leve', terminarJuego);
@@ -1620,7 +1637,7 @@
       ' · ' + (juego.equipos > 1 ? juego.puntos[turnoDe(juego)] : juego.puntos[0]) + ' pts';
     const pista = $('chip-pista');
     pista.className = 'chip-pista' + (a.estado === 'resuelto' ? ' bien' : '');
-    pista.textContent = a.estado === 'jugando' ? r.pista
+    pista.textContent = a.estado === 'jugando' ? (juego.tipo === 'nombre' ? 'Formen: ' + c.nombre : r.pista)
       : a.estado === 'resuelto' ? '¡Lo lograron! ' + c.formula + ' +' + a.ganados
       : 'Era ' + c.formula + ', ' + minuscula(c.nombre);
     if (a.estado !== 'jugando') { $('chip-tiempo').textContent = ''; $('reto-chip').classList.remove('urgente'); }

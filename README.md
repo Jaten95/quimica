@@ -20,14 +20,17 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 
 ## Retos
 
-Con «Jugar retos» (arriba del panel) la app describe algo de la vida real («El gas que sacas al exhalar») y hay que formar ese compuesto con las cartas.
+Con «Jugar retos» (arriba del panel) la app pide un compuesto y hay que formarlo con las cartas. Hay dos tipos:
 
-- Antes de empezar se elige el nivel (fácil, medio, difícil o mezclado), cuántos retos (5, 10 o 15), el tiempo por reto (sin tiempo, 1 o 2 minutos) y los equipos (sin equipos o de 2 a 4, que juegan por turnos).
+- **Por su nombre** (el de siempre): «Formen: Cloruro de sodio». Fácil: el nombre dice los elementos y cuántos (monóxido de carbono, óxido de calcio). Medio: hay que saber la valencia o un compuesto famoso (cloruro de calcio, amoníaco). Difícil: ácidos, sales con oxígeno y orgánicos (ácido sulfúrico, carbonato de calcio, etanol). Al formarlo, si hay un dato de la vida real, se muestra.
+- **Por una descripción**: «El gas que sacas al exhalar» → CO₂.
+
+- Antes de empezar se elige el tipo, el nivel (fácil, medio, difícil o mezclado), cuántos retos (5, 10 o 15), el tiempo por reto (sin tiempo, 1 o 2 minutos) y los equipos (sin equipos o de 2 a 4, que juegan por turnos).
 - Al empezar cada reto se limpia la mesa. Cuando se forma el compuesto pedido hay confeti, sonido y puntos: 100, 200 o 300 según el nivel, más hasta la mitad por rapidez. Cada pista resta un 30 %: la primera dice qué elementos lleva y la segunda cuántos de cada uno.
 - «Saltar» o que se acabe el tiempo muestran la respuesta con su ficha en el panel.
 - Al final se ve el marcador, el ganador y la lista de lo que formaron.
 - Sobre la cámara hay un recuadro con el reto, el tiempo y los puntos, para proyectarlo en clase.
-- `retos.js` tiene los 49 retos (15 fáciles, 17 medios y 17 difíciles). Todos se pueden formar con el mazo esencial y, en realidad aumentada, con sus copias.
+- `retos.js` tiene 79 retos por nombre (25 fáciles, 26 medios y 28 difíciles) y 49 por descripción (15, 17 y 17). Todos se pueden formar con el mazo esencial y, en realidad aumentada, con sus copias.
 
 ## Realidad aumentada
 
