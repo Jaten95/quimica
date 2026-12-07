@@ -20,6 +20,8 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 
 ## Retos
 
+Por ahora están ocultos: el botón aparece solo abriendo la app con `?retos` al final de la dirección (`jaten95.github.io/quimica/?retos`).
+
 Con «Jugar retos» (arriba del panel) la app pide un compuesto y hay que formarlo con las cartas. Hay dos tipos:
 
 - **Por su nombre** (el de siempre): «Formen: Cloruro de sodio». Fácil: el nombre dice los elementos y cuántos (monóxido de carbono, óxido de calcio). Medio: hay que saber la valencia o un compuesto famoso (cloruro de calcio, amoníaco). Difícil: ácidos, sales con oxígeno y orgánicos (ácido sulfúrico, carbonato de calcio, etanol). Al formarlo, si hay un dato de la vida real, se muestra.

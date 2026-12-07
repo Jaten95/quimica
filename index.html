@@ -304,7 +304,7 @@
   </main>
 
   <aside id="panel">
-    <button id="reto-abrir" class="reto-abrir" type="button">
+    <button id="reto-abrir" class="reto-abrir" type="button" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/>
         <path d="M12 13v4"/><path d="M8.5 20h7"/><path d="M10 17h4l.5 3h-5z"/>
@@ -395,15 +395,15 @@
   </form>
 </dialog>
 
-<script src="elementos.js?v=24"></script>
-<script src="reacciones.js?v=24"></script>
-<script src="escena.js?v=24"></script>
-<script src="apariencia.js?v=24"></script>
-<script src="vista.js?v=24"></script>
-<script src="lewis.js?v=24"></script>
-<script src="ar.js?v=24"></script>
-<script src="retos.js?v=24"></script>
-<script src="lector.js?v=24"></script>
+<script src="elementos.js?v=25"></script>
+<script src="reacciones.js?v=25"></script>
+<script src="escena.js?v=25"></script>
+<script src="apariencia.js?v=25"></script>
+<script src="vista.js?v=25"></script>
+<script src="lewis.js?v=25"></script>
+<script src="ar.js?v=25"></script>
+<script src="retos.js?v=25"></script>
+<script src="lector.js?v=25"></script>
 <script>
   const porSimbolo = Object.fromEntries(ELEMENTOS.map(e => [e.s, e]));
   const CLAVE_MESA = 'quimica.mesa';
@@ -1467,6 +1467,9 @@
   // Puntos por nivel y por rapidez; las pistas restan. Con equipos, juegan por turnos.
   const CLAVE_RETOS = 'quimica.retos';
   let juego = null;
+  // Por ahora ocultos: se ven solo abriendo la app con ?retos al final de la dirección
+  const RETOS_VISIBLES = new URLSearchParams(location.search).has('retos');
+  $('reto-abrir').hidden = !RETOS_VISIBLES;
 
   const turnoDe = j => (j.equipos > 1 ? j.i % j.equipos : 0);
   const reloj = seg => Math.floor(seg / 60) + ':' + String(Math.floor(seg % 60)).padStart(2, '0');
@@ -1653,7 +1656,7 @@
     $('reto-chip').hidden = true;
     $('camara').classList.remove('en-reto');
     document.body.classList.remove('jugando');
-    $('reto-abrir').hidden = false;
+    $('reto-abrir').hidden = !RETOS_VISIBLES;
 
     const jugados = Math.min(j.lista.length, j.i + 1);
     $('final-titulo').textContent = '¡Terminaron!';
