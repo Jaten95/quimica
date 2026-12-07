@@ -12,9 +12,14 @@ const BUHO_ESTILO = `
 .buho canvas { width: 100%; height: 100%; display: block; }
 .buho-globo { position: absolute; left: 100px; bottom: 56px; width: max-content; max-width: min(300px, calc(100vw - 220px));
   padding: 8px 12px; border-radius: 14px; background: #fffaf0; color: #1c2228; font: 600 15px/1.3 'Atkinson Hyperlegible', system-ui, sans-serif;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4); opacity: 0; transform: translateY(6px) scale(0.96); transform-origin: left bottom;
+  filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.45)); opacity: 0; transform: translateY(6px) scale(0.96); transform-origin: left bottom;
   transition: opacity 0.18s, transform 0.18s; pointer-events: none; }
-.buho-globo::before { content: ''; position: absolute; left: -7px; bottom: 14px; border: 7px solid transparent; border-left: 0; border-right-color: #fffaf0; }
+/* Colita curva que sale del mismo globo; la sombra (drop-shadow) envuelve globo y colita juntos */
+.buho-globo::before { content: ''; position: absolute; left: -13px; bottom: 7px; width: 22px; height: 22px; background: inherit;
+  clip-path: path('M22 3 C15 5 8 9 3.5 14.5 Q1 18 5 18 C11 17.5 16 18.5 22 20 Z'); }
+@supports not (clip-path: path('M0 0 L1 1 Z')) {
+  .buho-globo::before { width: 0; height: 0; left: -7px; bottom: 12px; background: none; border: 7px solid transparent; border-left: 0; border-right-color: #fffaf0; }
+}
 .buho-globo.ver { opacity: 1; transform: none; }
 .buho.chico { width: 72px; height: 100px; }
 .buho.chico .buho-globo { left: 76px; bottom: 42px; font-size: 14px; max-width: min(240px, calc(100vw - 150px)); }
