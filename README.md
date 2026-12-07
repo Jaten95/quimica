@@ -18,6 +18,16 @@ App web para escanear cartas de elementos de la tabla periódica con la cámara.
 - `elementos.js`: datos de los 118 elementos.
 - `reacciones.js`: 193 compuestos reales de 56 elementos, la búsqueda, las pistas y la ecuación de formación.
 
+## Biología: arma una célula
+
+`celula.html` (jaten95.github.io/quimica/celula.html) usa la misma cámara con cartas de organelos (`tarjetas-celula.html`, QR `cel:nucleo`, `cel:mitocondria`…).
+
+- Sin membrana, cada carta es un organelo suelto animado. Al poner la membrana se forma la célula y cada organelo se acomoda en su lugar, con su nombre señalado.
+- Según lo que tenga, la célula es eucariota, animal (redonda), vegetal (rectangular, con pared) o bacteria (alargada, con el ADN suelto). El panel muestra qué partes tiene y cuáles le faltan; al completarla hay confeti.
+- Lo que no va se rechaza con la explicación (por ejemplo, cloroplastos en una célula animal).
+- Al tocar un organelo, el panel dice qué hace, una comparación fácil, en qué células está y un dato curioso. Se puede quitar desde la lista.
+- `organelos.js`: los 13 organelos, los tipos de célula y las reglas. `celula.js`: el dibujo y la animación.
+
 ## Retos
 
 Por ahora están ocultos: el botón aparece solo abriendo la app con `?retos` al final de la dirección (`jaten95.github.io/quimica/?retos`).
