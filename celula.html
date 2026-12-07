@@ -45,14 +45,8 @@
   }
   .accion:disabled { opacity: 0.4; cursor: default; }
   .abajo { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
-  #estado, #aviso {
-    margin: 0; padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--llama);
-    background: rgba(12, 20, 28, 0.78); backdrop-filter: blur(6px); font-size: 15px;
-  }
-  #estado.mal { border-left-color: #ff6b6b; }
-  #estado.bien { border-left-color: var(--bien); }
-  #aviso { border-left-color: var(--reactivo); background: rgba(38, 30, 10, 0.86); }
-  #aviso[hidden] { display: none; }
+  /* La barra de estado ya no se ve: Bubo lo dice. Queda solo para lectores de pantalla */
+  #estado.solo-lector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   @media (max-width: 480px) {
     .acciones { gap: 8px; right: 10px; flex-direction: column; }
     .accion.icono { width: 44px; height: 44px; }
@@ -127,8 +121,7 @@
       </button>
     </div>
     <div class="abajo">
-      <p id="aviso" role="status" hidden></p>
-      <p id="estado" role="status">Apunta la cámara a una carta</p>
+      <p id="estado" class="solo-lector" role="status">Apunta la cámara a una carta</p>
     </div>
   </main>
 
@@ -225,18 +218,10 @@
     try { localStorage.setItem(CLAVE, JSON.stringify([...presentes])); } catch (e) { /* sin almacenamiento */ }
   }
 
-  function decir(texto, clase) {
+  function decir(texto) {
     estado.textContent = texto;
-    estado.className = clase || '';
   }
 
-  let avisoHasta = 0;
-  function avisar(texto) {
-    $('aviso').textContent = texto;
-    $('aviso').hidden = false;
-    avisoHasta = performance.now() + 3000;
-    setTimeout(() => { if (performance.now() >= avisoHasta) $('aviso').hidden = true; }, 3100);
-  }
 
   // --- Lectura de cartas ---
   function onLectura(texto) {
@@ -253,7 +238,7 @@
     }
     const o = ORGANELO[id];
     if (presentes.has(id)) {
-      if (volvio && antes !== undefined) avisar(o.nombre + ' ya está en la célula.');
+      if (volvio && antes !== undefined) buho.reaccionar('mirar', o.nombre + ' ya está en la célula.');
       return;
     }
     if (rechazadas.has(id) && !volvio) return;
@@ -262,7 +247,7 @@
       rechazadas.add(id);
       escena.rechazar(id);
       buho.reaccionar('no', FRASE_NO[id] || '¡Ups! Ese no va aquí.', { mirar: () => ({ x: escena.w / 2, y: escena.h / 2 }) });
-      decir('No va: ' + motivo, 'mal');
+      decir('No va: ' + motivo);
       mostrarFicha(id, 'No va en esta célula: ' + motivo);
       try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) { /* sin vibración */ }
       return;
@@ -352,7 +337,7 @@
     if (info.completa && !completaAntes) {
       escena.celebrar();
       buho.reaccionar('baile', '¡' + corto + ' completa!');
-      decir('¡' + corto + ' completa!', 'bien');
+      decir('¡' + corto + ' completa!');
       try { if (navigator.vibrate) navigator.vibrate([60, 40, 120]); } catch (e) { /* sin vibración */ }
     }
     completaAntes = info.completa;
@@ -406,7 +391,7 @@
   function arrancar(camara) {
     return lector.iniciar(camara)
       .then(() => { graciaHasta = performance.now() + 1500; })
-      .catch(err => decir(mensajeCamara(err), 'mal'));
+      .catch(err => { decir(mensajeCamara(err)); buho.reaccionar('no', mensajeCamara(err), { ms: 15000 }); });
   }
 
   $('cambiar').addEventListener('click', () => {

@@ -66,6 +66,8 @@
     margin: 0; padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--llama);
     background: rgba(12, 20, 28, 0.78); backdrop-filter: blur(6px); font-size: 15px;
   }
+  /* La barra de estado ya no se ve: Bubo lo dice. Queda solo para lectores de pantalla */
+  #estado.solo-lector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   #aviso { border-left-color: var(--reactivo); background: rgba(38, 30, 10, 0.86); }
   #aviso.listo { border-left-color: #8fd694; background: rgba(14, 38, 22, 0.86); }
   #previa {
@@ -300,7 +302,7 @@
         <p id="sel-texto"></p>
       </div>
       <p id="aviso" role="status" hidden></p>
-      <p id="estado" role="status">Apunta la cámara a una carta</p>
+      <p id="estado" class="solo-lector" role="status">Apunta la cámara a una carta</p>
     </div>
   </main>
 
@@ -595,8 +597,9 @@
     return unaDe(['¡Formaron ' + nombre + '!', '¡Reaccionaron! Es ' + c.formula + ', ' + nombre + '.', '¡Eso es ' + c.formula + '!']);
   }
 
-  function fraseNo() {
-    return unaDe(['Mmm… esos no se juntan.', '¡Uy! Eso no forma nada.', 'Esos no combinan.']);
+  function fraseNo(a, b) {
+    if (!a || !b) return unaDe(['Mmm… esos no se juntan.', '¡Uy! Eso no forma nada.', 'Esos no combinan.']);
+    return unaDe(['Mmm… ' + a + ' y ' + b + ' no se juntan.', '¡Uy! ' + a + ' y ' + b + ' no forman nada.', a + ' y ' + b + ' no combinan.']);
   }
 
   function datoBuho() {
@@ -1190,7 +1193,7 @@
       const r = buscarCompuesto(conteoDe([...cartasDelGesto(g), ...destino]));
       if (!r) {
         escena.rechazar([escena.entidades[j], escena.entidades[g.indice]], punto.x, punto.y);
-        buho.reaccionar('no', fraseNo(), { mirar: () => punto });
+        buho.reaccionar('no', fraseNo(nombreOrigen, nombreGrupo(destino)), { mirar: () => punto });
         try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) { /* sin vibración */ }
         estado.textContent = 'No se puede: ' + nombreOrigen + ' y ' + nombreGrupo(destino) + ' no forman ningún compuesto.';
         return;
@@ -1274,10 +1277,15 @@
   }
 
   // --- Escaneo (la cámara no se pausa: cada carta nueva entra a la escena) ---
+  let qrAjenoHasta = 0;
   function onLectura(texto) {
     const carta = leerCarta(texto, false);
     if (!carta) {
-      if (!ocupado) estado.textContent = 'Ese QR no es de una carta de elemento.';
+      if (!ocupado) {
+        estado.textContent = 'Ese QR no es de una carta de elemento.';
+        if (performance.now() > qrAjenoHasta) buho.reaccionar('no', 'Ese QR no es de una carta de elemento.');
+        qrAjenoHasta = performance.now() + 5000; // mientras siga a la vista no lo repite
+      }
       return;
     }
 
@@ -1454,9 +1462,10 @@
     if (combo) { ejecutarFusion(combo); return; }
     const ea = escena.entidades[A[0]], eb = escena.entidades[B[0]];
     if (ea && eb && ea.x !== undefined && eb.x !== undefined) escena.rechazar([ea, eb], (ea.x + eb.x) / 2, (ea.y + eb.y) / 2);
-    buho.reaccionar('no', fraseNo(), { mirar: () => ea });
+    const na = nombreGrupo(grupos[A[0]]), nb = nombreGrupo(grupos[B[0]]);
+    buho.reaccionar('no', fraseNo(na, nb), { mirar: () => ea });
     try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) { /* sin vibración */ }
-    estado.textContent = 'No se puede: ' + nombreGrupo(grupos[A[0]]) + ' y ' + nombreGrupo(grupos[B[0]]) + ' no forman ningún compuesto.';
+    estado.textContent = 'No se puede: ' + na + ' y ' + nb + ' no forman ningún compuesto.';
   }
 
   // Dos cartas de la misma figura se separaron: la figura se reparte según qué cartas siguen juntas
@@ -1781,7 +1790,7 @@
   function arrancar(camara) {
     return lector.iniciar(camara)
       .then(() => { graciaHasta = performance.now() + 1500; })
-      .catch(err => { estado.textContent = mensajeCamara(err); });
+      .catch(err => { estado.textContent = mensajeCamara(err); buho.reaccionar('no', mensajeCamara(err), { ms: 15000 }); });
   }
 
   $('cambiar').addEventListener('click', () => {
